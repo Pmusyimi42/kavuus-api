@@ -1,17 +1,15 @@
-# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
-
 one:
-  membership_number: MyString
-  full_name: MyString
-  phone_number: MyString
+  membership_number: TEST001
+  full_name: First Test Member
+  phone_number: "0712345678"
   date_joined: 2026-12-02
-  status: MyString
+  status: active
   user: one
 
 two:
-  membership_number: MyString
-  full_name: MyString
-  phone_number: MyString
+  membership_number: TEST002
+  full_name: Second Test Member
+  phone_number: "0712345679"
   date_joined: 2026-12-02
-  status: MyString
+  status: active
   user: two

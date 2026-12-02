@@ -1,17 +1,11 @@
-# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
-
 one:
-  full_name: MyString
-  phone_number: MyString
-  email_address: MyString
-  status: MyString
-  approved_by: one
-  approved_at: 2026-12-02 22:26:00
+  full_name: First Test Applicant
+  phone_number: "0712345680"
+  email_address: applicant1@example.com
+  status: pending
 
 two:
-  full_name: MyString
-  phone_number: MyString
-  email_address: MyString
-  status: MyString
-  approved_by: two
-  approved_at: 2026-12-02 22:26:00
+  full_name: Second Test Applicant
+  phone_number: "0712345681"
+  email_address: applicant2@example.com
+  status: pending

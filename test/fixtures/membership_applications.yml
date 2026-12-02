@@ -1,0 +1,17 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  full_name: MyString
+  phone_number: MyString
+  email_address: MyString
+  status: MyString
+  approved_by: one
+  approved_at: 2026-12-02 22:26:00
+
+two:
+  full_name: MyString
+  phone_number: MyString
+  email_address: MyString
+  status: MyString
+  approved_by: two
+  approved_at: 2026-12-02 22:26:00

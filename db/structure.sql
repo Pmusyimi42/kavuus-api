@@ -27,6 +27,40 @@ CREATE TABLE public.ar_internal_metadata (
 
 
 --
+-- Name: fines; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fines (
+    id bigint NOT NULL,
+    member_id bigint NOT NULL,
+    monthly_contribution_id bigint NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    assessed_on date NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: fines_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.fines_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: fines_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.fines_id_seq OWNED BY public.fines.id;
+
+
+--
 -- Name: members; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -294,6 +328,13 @@ ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
 
 
 --
+-- Name: fines id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fines ALTER COLUMN id SET DEFAULT nextval('public.fines_id_seq'::regclass);
+
+
+--
 -- Name: members id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -348,6 +389,14 @@ ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_
 
 ALTER TABLE ONLY public.ar_internal_metadata
     ADD CONSTRAINT ar_internal_metadata_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: fines fines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fines
+    ADD CONSTRAINT fines_pkey PRIMARY KEY (id);
 
 
 --
@@ -419,6 +468,27 @@ ALTER TABLE ONLY public.users
 --
 
 CREATE UNIQUE INDEX index_active_membership_applications_on_email ON public.membership_applications USING btree (email_address) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying])::text[]));
+
+
+--
+-- Name: index_fines_on_contribution_and_assessment_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_fines_on_contribution_and_assessment_date ON public.fines USING btree (monthly_contribution_id, assessed_on);
+
+
+--
+-- Name: index_fines_on_member_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_fines_on_member_id ON public.fines USING btree (member_id);
+
+
+--
+-- Name: index_fines_on_monthly_contribution_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_fines_on_monthly_contribution_id ON public.fines USING btree (monthly_contribution_id);
 
 
 --
@@ -590,6 +660,22 @@ ALTER TABLE ONLY public.sessions
 
 
 --
+-- Name: fines fk_rails_83c301b61c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fines
+    ADD CONSTRAINT fk_rails_83c301b61c FOREIGN KEY (monthly_contribution_id) REFERENCES public.monthly_contributions(id);
+
+
+--
+-- Name: fines fk_rails_a14f0ff0b8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fines
+    ADD CONSTRAINT fk_rails_a14f0ff0b8 FOREIGN KEY (member_id) REFERENCES public.members(id);
+
+
+--
 -- Name: payment_allocations fk_rails_f28de73578; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -604,6 +690,7 @@ ALTER TABLE ONLY public.payment_allocations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261203125434'),
 ('20261203110356'),
 ('20261203104010'),
 ('20261203102244'),
@@ -616,3 +703,4 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20261202190549'),
 ('20261202185555'),
 ('20261202185554');
+

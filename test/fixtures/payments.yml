@@ -1,0 +1,21 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  member: one
+  amount: 9.99
+  payment_date: 2026-12-03
+  payment_method: MyString
+  reference_number: MyString
+  status: MyString
+  verified_at: 2026-12-03 13:40:10
+  verified_by: one
+
+two:
+  member: two
+  amount: 9.99
+  payment_date: 2026-12-03
+  payment_method: MyString
+  reference_number: MyString
+  status: MyString
+  verified_at: 2026-12-03 13:40:10
+  verified_by: two

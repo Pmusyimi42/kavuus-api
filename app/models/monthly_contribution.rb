@@ -17,6 +17,14 @@ class MonthlyContribution < ApplicationRecord
     payment_allocations.sum(:amount)
   end
 
+  def amount_paid_by(date)
+    payment_allocations
+      .joins(:payment)
+      .where(payments: { status: "verified" })
+      .where("payments.payment_date <= ?", date)
+      .sum(:amount)
+  end
+
   def outstanding_balance
     amount_due - amount_paid
   end

@@ -96,4 +96,68 @@ class MonthlyContributionTest < ActiveSupport::TestCase
 
     assert_not contribution.valid?
   end
+
+  test "counts verified payments made before the deadline" do
+    contribution = MonthlyContribution.create!(
+      member: @member,
+      contribution_month: Date.new(2026, 12, 1)
+    )
+
+    payment = Payment.create!(
+      member: @member,
+      amount: 2000,
+      payment_date: Date.new(2026, 12, 4),
+      payment_method: "mpesa"
+    )
+
+    payment.verify!(verifier: @member)
+
+    PaymentAllocation.create!(
+      payment: payment,
+      allocatable: contribution,
+      amount: 2000
+    )
+
+    assert_equal 2000, contribution.amount_paid_by(Date.new(2026, 12, 5))
+  end
+
+  test "does not count payments made after the deadline" do
+    contribution = MonthlyContribution.create!(
+      member: @member,
+      contribution_month: Date.new(2026, 12, 1)
+    )
+
+    payment = Payment.create!(
+      member: @member,
+      amount: 2000,
+      payment_date: Date.new(2026, 12, 6),
+      payment_method: "mpesa"
+    )
+
+    payment.verify!(verifier: @member)
+
+    PaymentAllocation.create!(
+      payment: payment,
+      allocatable: contribution,
+      amount: 2000
+    )
+
+    assert_equal 0, contribution.amount_paid_by(Date.new(2026, 12, 5))
+  end
+
+  test "does not count pending payments" do
+    contribution = MonthlyContribution.create!(
+      member: @member,
+      contribution_month: Date.new(2026, 12, 1)
+    )
+
+    Payment.create!(
+      member: @member,
+      amount: 2000,
+      payment_date: Date.new(2026, 12, 4),
+      payment_method: "mpesa"
+    )
+
+    assert_equal 0, contribution.amount_paid_by(Date.new(2026, 12, 5))
+  end
 end

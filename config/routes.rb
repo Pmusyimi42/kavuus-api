@@ -6,6 +6,7 @@ Rails.application.routes.draw do
 
   namespace :api do
     resources :membership_applications, only: [ :create ]
+    resources :membership_activations, only: [ :create ]
   end
 
   root to: "rails/health#show"

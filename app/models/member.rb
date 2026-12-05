@@ -3,12 +3,14 @@ class Member < ApplicationRecord
   belongs_to :user
   has_many :monthly_contributions, dependent: :restrict_with_error
 
+
   has_many :approved_applications,
            class_name: "MembershipApplication",
            foreign_key: "approved_by_id",
            dependent: :nullify
 
   has_many :payments, dependent: :restrict_with_error
+   has_many :payment_distributions, dependent: :restrict_with_error
 
   has_many :verified_payments,
           class_name: "Payment",
@@ -17,6 +19,9 @@ class Member < ApplicationRecord
 
   has_many :payment_allocations,
          through: :payments
+
+  has_many :member_credit_transactions,
+         dependent: :restrict_with_error
 
   before_validation :assign_membership_number, on: :create
 
@@ -36,6 +41,18 @@ class Member < ApplicationRecord
     )
 
     format("KAV-%04d", number)
+  end
+
+  def available_credit
+    credits = member_credit_transactions
+                .where(transaction_type: "credit")
+                .sum(:amount)
+
+    debits = member_credit_transactions
+              .where(transaction_type: "debit")
+              .sum(:amount)
+
+    credits - debits
   end
 
   private

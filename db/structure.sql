@@ -61,6 +61,47 @@ ALTER SEQUENCE public.fines_id_seq OWNED BY public.fines.id;
 
 
 --
+-- Name: member_credit_transactions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.member_credit_transactions (
+    id bigint NOT NULL,
+    member_id bigint NOT NULL,
+    transaction_type character varying NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    transaction_date date NOT NULL,
+    description character varying,
+    payment_id bigint,
+    monthly_contribution_id bigint,
+    fine_id bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT member_credit_transactions_amount_positive CHECK ((amount > (0)::numeric)),
+    CONSTRAINT member_credit_transactions_valid_relationships CHECK (((((transaction_type)::text = 'credit'::text) AND (payment_id IS NOT NULL) AND (monthly_contribution_id IS NULL) AND (fine_id IS NULL)) OR (((transaction_type)::text = 'debit'::text) AND (payment_id IS NULL) AND (((monthly_contribution_id IS NOT NULL) AND (fine_id IS NULL)) OR ((monthly_contribution_id IS NULL) AND (fine_id IS NOT NULL)))))),
+    CONSTRAINT member_credit_transactions_valid_type CHECK (((transaction_type)::text = ANY ((ARRAY['credit'::character varying, 'debit'::character varying])::text[])))
+);
+
+
+--
+-- Name: member_credit_transactions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.member_credit_transactions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: member_credit_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.member_credit_transactions_id_seq OWNED BY public.member_credit_transactions.id;
+
+
+--
 -- Name: members; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -192,7 +233,8 @@ CREATE TABLE public.payment_allocations (
     allocatable_id bigint NOT NULL,
     amount numeric(10,2) NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    payment_distribution_id bigint NOT NULL
 );
 
 
@@ -216,6 +258,40 @@ ALTER SEQUENCE public.payment_allocations_id_seq OWNED BY public.payment_allocat
 
 
 --
+-- Name: payment_distributions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payment_distributions (
+    id bigint NOT NULL,
+    payment_id bigint NOT NULL,
+    member_id bigint NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT payment_distributions_amount_positive CHECK ((amount > (0)::numeric))
+);
+
+
+--
+-- Name: payment_distributions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.payment_distributions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: payment_distributions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.payment_distributions_id_seq OWNED BY public.payment_distributions.id;
+
+
+--
 -- Name: payments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -230,7 +306,10 @@ CREATE TABLE public.payments (
     verified_at timestamp(6) without time zone,
     verified_by_id bigint,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    received_amount numeric(10,2),
+    reviewed_by_id bigint,
+    reviewed_at timestamp(6) without time zone
 );
 
 
@@ -335,6 +414,13 @@ ALTER TABLE ONLY public.fines ALTER COLUMN id SET DEFAULT nextval('public.fines_
 
 
 --
+-- Name: member_credit_transactions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member_credit_transactions ALTER COLUMN id SET DEFAULT nextval('public.member_credit_transactions_id_seq'::regclass);
+
+
+--
 -- Name: members id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -360,6 +446,13 @@ ALTER TABLE ONLY public.monthly_contributions ALTER COLUMN id SET DEFAULT nextva
 --
 
 ALTER TABLE ONLY public.payment_allocations ALTER COLUMN id SET DEFAULT nextval('public.payment_allocations_id_seq'::regclass);
+
+
+--
+-- Name: payment_distributions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_distributions ALTER COLUMN id SET DEFAULT nextval('public.payment_distributions_id_seq'::regclass);
 
 
 --
@@ -400,6 +493,14 @@ ALTER TABLE ONLY public.fines
 
 
 --
+-- Name: member_credit_transactions member_credit_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member_credit_transactions
+    ADD CONSTRAINT member_credit_transactions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: members members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -429,6 +530,14 @@ ALTER TABLE ONLY public.monthly_contributions
 
 ALTER TABLE ONLY public.payment_allocations
     ADD CONSTRAINT payment_allocations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payment_distributions payment_distributions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_distributions
+    ADD CONSTRAINT payment_distributions_pkey PRIMARY KEY (id);
 
 
 --
@@ -464,6 +573,20 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: idx_on_member_id_transaction_date_49c24036cd; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_on_member_id_transaction_date_49c24036cd ON public.member_credit_transactions USING btree (member_id, transaction_date);
+
+
+--
+-- Name: idx_unique_payment_credit_member; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_unique_payment_credit_member ON public.member_credit_transactions USING btree (payment_id, member_id) WHERE ((transaction_type)::text = 'credit'::text);
+
+
+--
 -- Name: index_active_membership_applications_on_email; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -489,6 +612,34 @@ CREATE INDEX index_fines_on_member_id ON public.fines USING btree (member_id);
 --
 
 CREATE INDEX index_fines_on_monthly_contribution_id ON public.fines USING btree (monthly_contribution_id);
+
+
+--
+-- Name: index_member_credit_transactions_on_fine_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_member_credit_transactions_on_fine_id ON public.member_credit_transactions USING btree (fine_id);
+
+
+--
+-- Name: index_member_credit_transactions_on_member_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_member_credit_transactions_on_member_id ON public.member_credit_transactions USING btree (member_id);
+
+
+--
+-- Name: index_member_credit_transactions_on_monthly_contribution_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_member_credit_transactions_on_monthly_contribution_id ON public.member_credit_transactions USING btree (monthly_contribution_id);
+
+
+--
+-- Name: index_member_credit_transactions_on_payment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_member_credit_transactions_on_payment_id ON public.member_credit_transactions USING btree (payment_id);
 
 
 --
@@ -555,10 +706,38 @@ CREATE INDEX index_payment_allocations_on_allocatable ON public.payment_allocati
 
 
 --
+-- Name: index_payment_allocations_on_payment_distribution_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_payment_allocations_on_payment_distribution_id ON public.payment_allocations USING btree (payment_distribution_id);
+
+
+--
 -- Name: index_payment_allocations_on_payment_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_payment_allocations_on_payment_id ON public.payment_allocations USING btree (payment_id);
+
+
+--
+-- Name: index_payment_distributions_on_member_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_payment_distributions_on_member_id ON public.payment_distributions USING btree (member_id);
+
+
+--
+-- Name: index_payment_distributions_on_payment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_payment_distributions_on_payment_id ON public.payment_distributions USING btree (payment_id);
+
+
+--
+-- Name: index_payment_distributions_on_payment_id_and_member_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_payment_distributions_on_payment_id_and_member_id ON public.payment_distributions USING btree (payment_id, member_id);
 
 
 --
@@ -583,6 +762,13 @@ CREATE UNIQUE INDEX index_payments_on_reference_number ON public.payments USING 
 
 
 --
+-- Name: index_payments_on_reviewed_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_payments_on_reviewed_by_id ON public.payments USING btree (reviewed_by_id);
+
+
+--
 -- Name: index_payments_on_verified_by_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -604,11 +790,35 @@ CREATE UNIQUE INDEX index_users_on_email_address ON public.users USING btree (em
 
 
 --
+-- Name: payment_allocations fk_rails_0156fce27e; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_allocations
+    ADD CONSTRAINT fk_rails_0156fce27e FOREIGN KEY (payment_distribution_id) REFERENCES public.payment_distributions(id);
+
+
+--
+-- Name: member_credit_transactions fk_rails_05107603c4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member_credit_transactions
+    ADD CONSTRAINT fk_rails_05107603c4 FOREIGN KEY (monthly_contribution_id) REFERENCES public.monthly_contributions(id);
+
+
+--
 -- Name: membership_applications fk_rails_23ea543742; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.membership_applications
     ADD CONSTRAINT fk_rails_23ea543742 FOREIGN KEY (approved_by_id) REFERENCES public.members(id);
+
+
+--
+-- Name: member_credit_transactions fk_rails_24dfd88ff3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member_credit_transactions
+    ADD CONSTRAINT fk_rails_24dfd88ff3 FOREIGN KEY (payment_id) REFERENCES public.payments(id);
 
 
 --
@@ -625,6 +835,30 @@ ALTER TABLE ONLY public.members
 
 ALTER TABLE ONLY public.membership_applications
     ADD CONSTRAINT fk_rails_48b1fa7818 FOREIGN KEY (activated_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: payment_distributions fk_rails_48edaab919; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_distributions
+    ADD CONSTRAINT fk_rails_48edaab919 FOREIGN KEY (member_id) REFERENCES public.members(id);
+
+
+--
+-- Name: payment_distributions fk_rails_4f0a6ec4e9; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_distributions
+    ADD CONSTRAINT fk_rails_4f0a6ec4e9 FOREIGN KEY (payment_id) REFERENCES public.payments(id);
+
+
+--
+-- Name: member_credit_transactions fk_rails_551e916490; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member_credit_transactions
+    ADD CONSTRAINT fk_rails_551e916490 FOREIGN KEY (fine_id) REFERENCES public.fines(id);
 
 
 --
@@ -668,6 +902,22 @@ ALTER TABLE ONLY public.fines
 
 
 --
+-- Name: member_credit_transactions fk_rails_8a968e8af5; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member_credit_transactions
+    ADD CONSTRAINT fk_rails_8a968e8af5 FOREIGN KEY (member_id) REFERENCES public.members(id);
+
+
+--
+-- Name: payments fk_rails_957c1933c4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT fk_rails_957c1933c4 FOREIGN KEY (reviewed_by_id) REFERENCES public.members(id);
+
+
+--
 -- Name: fines fk_rails_a14f0ff0b8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -690,6 +940,11 @@ ALTER TABLE ONLY public.payment_allocations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261204110749'),
+('20261204103045'),
+('20261204101624'),
+('20261204074201'),
+('20261203140635'),
 ('20261203125434'),
 ('20261203110356'),
 ('20261203104010'),

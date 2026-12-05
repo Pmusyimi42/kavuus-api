@@ -45,7 +45,7 @@ class FineAssessmentServiceTest < ActiveSupport::TestCase
 
     record_verified_payment(
       contribution,
-      amount: 2000,
+      amount: 2100,
       payment_date: Date.new(2026, 12, 5)
     )
 
@@ -79,7 +79,7 @@ class FineAssessmentServiceTest < ActiveSupport::TestCase
 
     record_verified_payment(
       contribution,
-      amount: 2000,
+      amount: 2100,
       payment_date: Date.new(2026, 12, 6)
     )
 
@@ -120,6 +120,29 @@ class FineAssessmentServiceTest < ActiveSupport::TestCase
 
     assert_equal 2, Fine.where(monthly_contribution: contribution).count
   end
+    test "does not assess another fine after the contribution is cleared" do
+      contribution = create_contribution(Date.new(2026, 11, 1))
+
+      november_service = FineAssessmentService.new(
+        assessment_date: Date.new(2026, 11, 6)
+      )
+
+      november_service.call
+
+      record_verified_payment(
+        contribution,
+        amount: 2100,
+        payment_date: Date.new(2026, 11, 20)
+      )
+
+      december_service = FineAssessmentService.new(
+        assessment_date: Date.new(2026, 12, 6)
+      )
+
+      december_service.call
+
+      assert_equal 1, Fine.where(monthly_contribution: contribution).count
+    end
 
   private
 
@@ -138,36 +161,14 @@ class FineAssessmentServiceTest < ActiveSupport::TestCase
       payment_method: "mpesa"
     )
 
-    payment.verify!(verifier: @member)
-
-    PaymentAllocation.create!(
-      payment: payment,
-      allocatable: contribution,
+    payment.payment_distributions.create!(
+      member: @member,
       amount: amount
     )
-  end
 
-  test "does not assess another fine after the contribution is cleared" do
-    contribution = create_contribution(Date.new(2026, 11, 1))
-
-    november_service = FineAssessmentService.new(
-      assessment_date: Date.new(2026, 11, 6)
+    payment.review!(
+      actual_amount: amount,
+      reviewer: @member
     )
-
-    november_service.call
-
-    record_verified_payment(
-      contribution,
-      amount: 2000,
-      payment_date: Date.new(2026, 11, 20)
-    )
-
-    december_service = FineAssessmentService.new(
-      assessment_date: Date.new(2026, 12, 6)
-    )
-
-    december_service.call
-
-    assert_equal 1, Fine.where(monthly_contribution: contribution).count
   end
 end

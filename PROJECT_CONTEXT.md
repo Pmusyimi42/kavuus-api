@@ -1,0 +1,1038 @@
+# Kavuus Group — Project Context
+
+> **Purpose:** This is the central handover and progress-tracking document for the Kavuus Group product. Read it before making changes in a new development conversation.
+>
+> **Last updated:** 3 December 2026
+> **Documentation status:** Initial version compiled from verified conversation history and code snippets supplied during development. The private WSL repositories were not mounted for direct inspection during this update. Items marked **VERIFY IN REPOSITORY** must be checked against the current files before relying on them as a statement of current code.
+
+---
+
+## 1. Project overview and objectives
+
+Kavuus Group is a savings group management system being developed for a group whose members make regular contributions and receive a rotating financial dispatch/advance.
+
+The product is intended to support:
+
+- Public membership applications and controlled member onboarding.
+- Individual member accounts and membership numbers.
+- Monthly contributions and instalment payments.
+- Payment verification and allocation.
+- Dispatches/advances, repayments and fines.
+- Member credit balances and a complete transaction history.
+- Leadership and member dashboards.
+- Financial reports, reconciliation and auditability.
+
+The long-term objective is to complete a working product while helping the owner become an independent frontend developer.
+
+### Learning and collaboration requirements (important)
+
+These are project requirements, not optional preferences.
+
+**Frontend learning**
+
+- The owner wants to become competent in HTML, CSS and vanilla JavaScript before moving to React or another frontend framework.
+- The owner should write and understand the frontend code.
+- Teach DOM manipulation, events and event listeners, forms and validation, arrays and objects, Fetch API/backend integration, responsive CSS and layouts.
+- Guide implementation in small steps. Ask the owner to write meaningful parts, then review, debug and explain them.
+- Do not routinely generate entire frontend features or replace the owner's work with a complete solution.
+- Do not let backend work continually displace frontend learning. Keep a visible frontend learning track and return to it as planned.
+
+**Backend collaboration**
+
+- Continue assisting with the Rails API, PostgreSQL, database design, authentication, API endpoints, server-side business rules and tests.
+- Explain the purpose of each step and the reason for important code decisions.
+- Prefer one small step at a time. Wait for the owner to share command output or code before proceeding.
+- Use VS Code for editing instructions; do not recommend `nano`.
+- Do not claim a change, test, commit or push succeeded until the owner shares confirming output.
+
+**Conversation continuity**
+
+- Update this document after significant milestones.
+- Before a conversation becomes too long, prepare a concise handover containing the current task, exact next action, changed files, test status and Git state.
+- A new conversation must read this document first and continue from the last verified position rather than restarting or redesigning completed work.
+
+---
+
+## 2. Repositories and technology stack
+
+The project uses separate frontend and backend repositories.
+
+| Area | Repository | Role |
+|---|---|---|
+| Frontend | `Pmusyimi42/kavuus-group` | Existing HTML/CSS/vanilla JavaScript website |
+| Backend | `Pmusyimi42/kavuus-api` | Rails API and PostgreSQL database |
+
+Both repositories are private. Repository contents were not directly mounted or inspected in the session that produced this initial document. The status below is based on the development history and code supplied in conversation.
+
+### Backend stack
+
+- Ruby 3.3.8
+- Rails 8.1.4
+- PostgreSQL 18.6
+- Rails API application generated with `rails new kavuus-api --api -d postgresql`
+- Rails authentication generator used for account/password/session foundations.
+- Rails tests use Minitest.
+- Database schema dump uses **SQL format** (`db/structure.sql`) because the project has a custom PostgreSQL sequence for membership numbers.
+
+Relevant Rails configuration recorded during development:
+
+```ruby
+config.api_only = true
+config.active_record.schema_format = :sql
+config.middleware.use ActionDispatch::Cookies
+config.middleware.use ActionDispatch::Session::CookieStore
+```
+
+`ApplicationController` was changed to inherit from `ActionController::Base` to support generated browser authentication controllers. Public API controllers currently inherit directly from `ActionController::API`.
+
+### Frontend stack
+
+- HTML
+- CSS
+- Vanilla JavaScript
+- No React or other frontend framework at this stage.
+
+### Local development environment
+
+The owner develops in Ubuntu/WSL, under `~/repos`, using VS Code. Recorded backend setup includes Ruby 3.3.8, Rails 8.1.4, PostgreSQL 18.6 and Node 24.22.1. Verify installed versions if they become relevant to a setup issue.
+
+---
+
+## 3. Established business rules
+
+This section records rules agreed during product design. A rule being documented does **not** mean it has already been implemented.
+
+### Membership and governance
+
+- New applicants submit a membership application.
+- **Only the Chairman** may approve or reject an application. Existing members generally do not have approval authority.
+- Chairman approval and role/permission enforcement are intentionally deferred until the roles-and-permissions module is designed.
+- An applicant does not receive a user account merely by submitting an application.
+- After approval, the applicant receives an activation link.
+- Activation tokens expire after 24 hours. Store only the token digest, not the raw token.
+- Successful activation creates the User account and Member record.
+- Rejected applications remain in the database for history.
+- A rejected applicant may apply again using the same email address. The old rejected record remains unchanged and a new pending application is created.
+- Pending and approved applications must not have duplicate active email addresses.
+- Each member has an individual login account.
+- Membership numbers follow `KAV-0001`, `KAV-0002`, etc. They are automatically assigned, permanent and never reused. PostgreSQL sequence gaps after rollbacks are acceptable.
+
+### Group contribution and dispatch rules
+
+- Monthly contribution: **KSh 2,000 per member**.
+- Dispatch/advance: **KSh 80,000 per member every four months**, following a rotation.
+- Dispatch is an advance/repayment obligation, not a gift.
+- Existing group leadership roles discussed: Chairperson, Vice Chairperson, Treasurer and Secretary.
+- The group originally had 11 members, but public wording should allow membership to grow.
+
+### Payment recording and verification
+
+- Supported payment methods: M-Pesa, cash and bank transfer.
+- A payment is recorded as `pending`.
+- An authorized official checks the evidence and either verifies or rejects the payment.
+- Only verified payments may be allocated.
+- Pending and rejected payments must not affect contribution/fine balances or member credit.
+- Payment receipt and payment allocation are separate records.
+- Financial records must be traceable and not casually deleted.
+- Actual authorization of payment verification depends on the future roles/permissions module. Until then, transition methods may be implemented without claiming that authorization is complete.
+
+### Payment allocation priority
+
+When allocating a verified payment:
+
+1. Clear the member's oldest outstanding fines first.
+2. Then clear the oldest outstanding monthly contributions, oldest month first.
+3. Only after **all fines and all contribution obligations** are cleared may any excess become member credit.
+4. If any fines or contribution obligations remain outstanding, do not create member credit.
+5. A member may pay a contribution in instalments.
+6. A contribution is cleared only when its full amount due has been paid.
+
+Allocation must be transactional and protected against concurrent requests. The service must ensure that a payment can only be allocated to obligations belonging to the same member.
+
+### Late contribution fines
+
+- Contribution deadline: the **5th** of each month.
+- No late fine is assessed before the 6th.
+- On the 6th, if that month's contribution is not fully paid by the 5th, assess a **KSh 100** fine.
+- On each subsequent 6th, assess another KSh 100 for that same contribution if it remains not fully paid by the previous 5th.
+- A partial contribution payment does not prevent the fine. Only full clearance by the 5th avoids that month's fine.
+- Each contribution month is tracked independently.
+- Example: if November and December contributions are unpaid, on 6 November assess KSh 100 for November; on 6 December assess another KSh 100 for November if it is still unpaid by 5 December, and assess KSh 100 for December if December is still unpaid by 5 December.
+- Once a contribution is fully cleared, it stops accruing future fines. Previously assessed fines remain payable; paying the contribution later does not erase a fine already assessed.
+- Fine assessment must be idempotent: repeated runs for the same contribution and assessment date must not create duplicate fines.
+
+### Member credit rules (agreed, implementation not yet complete)
+
+- Member credit is created only from excess money remaining after all fines and contribution obligations have been cleared.
+- When a new monthly contribution becomes due, available member credit is automatically applied to that contribution.
+- The agreed example: KSh 5,000 credit less a KSh 2,000 contribution leaves KSh 3,000 credit; no new deposit is needed for that fully covered contribution.
+- If credit is less than KSh 2,000, use the available credit and leave the unpaid contribution balance outstanding.
+- Every credit increase and deduction must be recorded as an auditable transaction. Do not silently overwrite a balance.
+- Credit must not be deducted twice for the same contribution.
+- The exact scheduling/trigger for creating monthly obligations and applying credit still needs to be implemented and tested.
+- The proposed `MemberCreditTransaction` model is currently being designed and must not be treated as migrated or production-ready yet.
+
+### Other fines discussed
+
+- KSh 100 for a missed official meeting.
+- KSh 100 if the KSh 2,000 contribution is not paid by the 10th was also discussed in the earlier group rules. **VERIFY/RECONCILE:** This earlier rule appears to differ from the later, more detailed monthly late-fine rule using the 5th/6th. Do not implement both or assume they are the same without confirming the group's intended policy.
+- KSh 100 late disbursement fine per month was also discussed. Dispatch repayment rules and how this fine is assessed remain to be designed.
+
+---
+
+## 4. Database design and implementation status
+
+The following reflects models/migrations described or shown during development. Verify current `db/structure.sql`, models and migrations in the repository before modifying the database.
+
+### Existing membership/account tables
+
+**User**
+- Uses `has_secure_password`.
+- Has many sessions.
+- Has one member.
+- Has one activated membership application through `activated_user_id`.
+- Email address is normalized by stripping whitespace and lowercasing.
+
+**Member**
+- Belongs to User.
+- Fields include membership number, full name, phone number, date joined and status.
+- Status values recorded: `pending`, `active`, `suspended`, `exited`.
+- Membership number assigned using PostgreSQL sequence `membership_number_seq`.
+- Unique membership number and unique user association.
+- Has many monthly contributions and payments.
+- Has many verified payments through `verified_by_id`.
+- Has many payment allocations through payments.
+- Member deletion is restricted by dependent financial records.
+
+**MembershipApplication**
+- Fields include full name, phone number, email address, status, approver (`approved_by_id`), approval timestamp, activation timestamp, activation token digest/expiry and activated user.
+- Status values: `pending`, `approved`, `rejected`.
+- Conditional unique email index for `pending` and `approved` records.
+- Rejected applications may reuse an email address in a new application.
+- Activation token digest is unique; token expiry is 24 hours.
+- `activated_user_id` references users and is unique.
+- Model methods include activation-token generation, token validation and account activation.
+- Activation is protected by a row lock/transaction and creates the User and Member together.
+
+### Financial tables
+
+**MonthlyContribution**
+- Belongs to Member.
+- Fields: `member_id`, `contribution_month`, `amount_due`.
+- Amount due defaults to KSh 2,000.
+- Unique index on `[member_id, contribution_month]`.
+- Contribution month must be the first day of the month.
+- Current model has calculations for amount paid, outstanding balance and verified payment amount by a cutoff date.
+
+**Payment**
+- Belongs to Member.
+- Fields include amount, payment date, payment method, optional reference number, status, verification timestamp and verifier (`verified_by_id`).
+- Payment methods: `mpesa`, `cash`, `bank_transfer`.
+- Statuses: `pending`, `verified`, `rejected`.
+- Reference number has a unique partial index when present.
+- `verify!` and `reject!` only allow a pending payment to transition.
+- Verified payments require verifier and verification timestamp.
+- Only verified payments may be allocated.
+
+**PaymentAllocation**
+- Belongs to Payment.
+- Belongs to polymorphic `allocatable` target.
+- Fields: `payment_id`, `allocatable_type`, `allocatable_id`, `amount`.
+- Current validation checks positive amount, verified payment, total allocations not exceeding payment amount, and contribution allocations not exceeding contribution amount.
+- Current aggregate model validations are not concurrency-safe by themselves. The allocation service must use database transactions and appropriate row locks, and recheck balances while locked.
+- Fine allocations need to be supported in the allocation logic and validated consistently.
+
+**Fine**
+- Belongs to Member and MonthlyContribution.
+- Fields include amount and assessment date.
+- Positive amount required.
+- Fine member must match the owner of the linked contribution.
+- Unique index on `[monthly_contribution_id, assessed_on]` prevents duplicate fine assessments for the same contribution/date.
+
+**MemberCreditTransaction — generated and under design; not yet migrated**
+- A Rails generator created the migration, model, test file and fixture.
+- The migration was edited to include member, transaction type, positive decimal amount, transaction date, description, optional payment reference and optional monthly contribution reference, plus database check constraints for positive amount and valid `credit`/`debit` type.
+- The model was edited to belong to Member, optionally belong to Payment and MonthlyContribution, validate transaction type/amount/date, and ensure referenced payment/contribution belongs to the same member.
+- The migration has **not** been run according to the last confirmed conversation state.
+- The Member association `has_many :member_credit_transactions, dependent: :restrict_with_error` was proposed but had not yet been confirmed as added.
+- Duplicate debit protection and transaction-service behavior still need design/testing.
+
+### Database schema format
+
+- `config.active_record.schema_format = :sql`.
+- `db/structure.sql` is authoritative because the custom PostgreSQL membership sequence is not represented reliably in `schema.rb`.
+- `db/schema.rb` was deleted and its deletion committed/pushed during earlier cleanup. Do not recreate it casually.
+- Confirm migrations and structure dump remain in sync after every migration.
+
+---
+
+## 5. API endpoints
+
+### Implemented and tested
+
+| Method | Endpoint | Purpose | Status |
+|---|---|---|---|
+| POST | `/api/membership_applications` | Submit a public membership application | Implemented; controller tests passed |
+| POST | `/api/membership_activations` | Activate an approved applicant's account using token and password | Implemented; controller tests passed |
+
+The membership application endpoint accepts full name, phone number and email address. It does not permit the applicant to set status or approval metadata.
+
+The activation endpoint accepts token, password and password confirmation. On success it returns membership number, full name and status.
+
+### Not yet implemented / not confirmed
+
+- Login/logout API contract for the frontend.
+- Member profile/dashboard endpoints.
+- Monthly contribution obligation creation endpoint/service.
+- Payment submission endpoint.
+- Payment verification/rejection endpoints.
+- Payment allocation service/endpoint.
+- Member credit ledger/balance endpoints.
+- Fine reporting endpoints.
+- Dispatch and repayment endpoints.
+- Leadership dashboards and financial reports.
+- Reconciliation endpoints.
+
+Do not invent endpoint paths or claim these exist until verified in `config/routes.rb` and controller tests.
+
+---
+
+## 6. Frontend features and status
+
+Frontend repository: `Pmusyimi42/kavuus-group`.
+
+The conversation history describes an existing HTML/CSS/JavaScript frontend with:
+
+- A modern blue visual style.
+- Teal header.
+- Tagline: **“Together We Grow”**.
+- Public-facing sections already styled.
+- Wording intended to allow the group to grow beyond its initial 11 members.
+- Member dashboard concept/mockup showing member information, payments/contributions and dispatch status.
+- Leadership dashboard concept/mockup with member/application information, announcements and responsibilities.
+
+**VERIFY IN REPOSITORY:** The exact current pages, components, JavaScript functionality, responsive behavior, forms and dashboard implementation were not directly inspected for this document. Treat dashboard items as previously discussed mockups/concepts until the actual frontend repository is reviewed.
+
+Frontend learning priorities:
+
+1. Understand the existing HTML structure and semantic elements.
+2. Build responsive layouts with CSS and understand layout decisions.
+3. Select DOM elements and update the page with JavaScript.
+4. Work with events and event listeners.
+5. Build forms and client-side validation.
+6. Understand arrays and objects for displaying group/member data.
+7. Use Fetch API to call the Rails API and handle success/errors.
+8. Connect real membership application and account activation flows.
+9. Build member and leadership dashboard features progressively.
+10. Do not introduce React until the owner is comfortable building these features with vanilla JavaScript.
+
+---
+
+## 7. Backend features: completed, in progress and outstanding
+
+### Implemented (conversation-confirmed; tests passed at the time)
+
+- Rails API application created and PostgreSQL configured.
+- Rails authentication generator run; User model and session foundation exist.
+- Member model and permanent membership-number sequence implemented.
+- Membership application model, validations and partial unique email index implemented.
+- Activation-token generation, digest storage, 24-hour expiry and account activation implemented.
+- Public membership application submission API implemented.
+- Membership activation API implemented.
+- MonthlyContribution model and migration implemented.
+- Payment model and migration implemented, including pending/verified/rejected workflow methods.
+- PaymentAllocation model and migration implemented with initial validations.
+- Fine model and migration implemented.
+- FineAssessmentService implemented to assess KSh 100 fines on the 6th for contributions not fully paid by the 5th.
+- Fine assessment service locks each contribution while assessing and uses a unique index to prevent duplicate same-date fine records.
+
+### Latest verified tests
+
+Latest targeted financial test command:
+
+```bash
+bin/rails test test/models/fine_test.rb test/models/payment_allocation_test.rb test/models/payment_test.rb test/models/monthly_contribution_test.rb test/services/fine_assessment_service_test.rb
+```
+
+Latest reported result:
+
+```text
+43 tests, 60 assertions, 0 failures, 0 errors, 0 skips
+```
+
+Earlier focused tests:
+- Membership application model: 12 tests, 29 assertions, passed.
+- Membership application API: 6 tests, 25 assertions, passed.
+- Membership activation API: 5 tests, 17 assertions, passed.
+- Fine model: 6 tests, passed.
+- Fine assessment service: 8 tests, 14 assertions, passed.
+
+**Known test issue:** An earlier full test-suite run had five generated `PasswordsControllerTest` failures involving labels/flash messages. This was deferred as a separate generated browser-auth/UI issue. The latest 43-test run was the targeted financial suite, not proof that the entire test suite passes.
+
+### In progress
+
+- Member credit ledger model/migration design.
+- Automatic credit application to each new monthly contribution.
+- Payment allocation service that allocates fines first, contributions second, and excess to credit last.
+- Integration of fine allocations into the polymorphic allocation workflow.
+
+### Outstanding backend work
+
+1. Finish and test MemberCreditTransaction model/migration.
+2. Design idempotent monthly contribution generation.
+3. Apply available member credit automatically to each new monthly contribution.
+4. Build transactional, concurrency-safe payment allocation service.
+5. Ensure a verified payment can only fund the same member's obligations.
+6. Ensure credit is created only after all obligations are cleared.
+7. Add immutable/auditable financial transaction behavior and prevent duplicate credit deductions.
+8. Build dispatch, repayment and associated fine logic.
+9. Build reports and reconciliation.
+10. Implement roles and permissions, including Chairman-only membership approval and authorized payment verification.
+11. Complete login/session API and frontend authentication integration.
+12. Connect frontend pages to API.
+13. Add comprehensive request/service/model tests.
+14. Security review, deployment and production configuration.
+
+---
+
+## 8. Important technical decisions
+
+- **Rails API + PostgreSQL:** backend is a separate Rails API; frontend remains a separate HTML/CSS/JavaScript project.
+- **Vanilla JavaScript first:** React is deliberately deferred to support the owner's frontend learning objective.
+- **Membership activation:** account creation occurs after approval and token activation, not at application submission.
+- **Token security:** only token digest is stored; raw token is returned/sent only for activation. Expiry is 24 hours.
+- **Membership number sequence:** PostgreSQL sequence provides unique concurrent numbering; gaps after rollback are acceptable.
+- **SQL schema dump:** use `db/structure.sql` to preserve PostgreSQL-specific sequence and database details.
+- **Payment receipt vs allocation:** Payment records receipt; PaymentAllocation records where verified money was applied.
+- **Credit ledger:** record every credit and debit as a transaction; derive balance from ledger entries rather than manually changing a stored balance.
+- **Fine assessment:** each contribution can receive one fine per assessment date; unique DB index is the final duplicate safeguard.
+- **Transactional finance:** allocation and credit application must run in database transactions and use consistent row-locking strategy. Current model-level sum validations alone do not prevent concurrent over-allocation.
+- **Role authorization deferred:** business transition methods may be developed first, but actual permissions must be enforced server-side when roles/permissions are implemented.
+- **Preserve financial history:** avoid casual deletion; use restrictive associations and auditable records.
+
+---
+
+## 9. Current development position and exact next task
+
+### Current Git position
+
+- Backend repository: `Pmusyimi42/kavuus-api`.
+- Last known branch: `feature/chairman-application-approval`.
+- Last previously confirmed pushed commit: `0d80307 Add automatic fine assessment service`.
+- Current working tree has uncommitted and untracked changes.
+- The current branch, latest commit and remote status have not been rechecked.
+- No new commit or push has been confirmed.
+- Do not stage, commit or push without the owner's approval.
+
+### Current milestone: Payment distributions and automatic allocation
+
+The payment workflow has been redesigned to support one payer paying for multiple members.
+
+Agreed architecture:
+
+- `Payment` records the payer and the total amount submitted.
+- `PaymentDistribution` records each recipient and their declared share.
+- One recipient may appear only once per payment.
+- The sum of all distributions must equal the declared payment amount.
+- The payer and recipient may be different members.
+- The payer does not select individual fines or contributions.
+- Pending payments do not affect financial obligations or member credit.
+- If the actual amount received differs from the declared amount, reject the entire payment. Do not silently edit the amount or distributions.
+- If the amount matches, verify the payment and automatically allocate each recipient's share.
+- Allocation priority: oldest outstanding fines, then oldest monthly contributions, then remaining amount as member credit.
+- `PaymentAllocation` records the amount applied to a fine or contribution and references its `PaymentDistribution`.
+- `MemberCreditTransaction` records excess credit for the relevant recipient.
+
+### Current implementation
+
+The following code has been supplied and reviewed during this development conversation. Confirm against the repository before relying on it as the final state.
+
+- `app/models/payment_distribution.rb`
+  - Belongs to Payment and recipient Member.
+  - Requires a positive amount.
+  - Prevents duplicate recipients within one payment.
+  - Locks the payment when creating, changing or deleting a distribution.
+  - Prevents distribution changes after payment review.
+
+- `app/models/payment.rb`
+  - Supports pending, verified and rejected statuses.
+  - Has `review!` as the controlled review workflow.
+  - Records actual received amount, reviewer and review timestamp.
+  - Rejects a payment when actual amount differs from declared amount.
+  - Requires distributions to total the payment amount before verification.
+  - Verifies the payment before invoking the allocation service.
+  - Prevents direct status changes outside `review!`.
+  - Prevents ordinary modifications after review.
+
+- `app/models/payment_allocation.rb`
+  - Belongs to Payment, PaymentDistribution and a polymorphic obligation.
+  - Supports Fine and MonthlyContribution allocations.
+  - Validates payment verification, payment/distribution ownership, recipient ownership and allocation limits.
+
+- `app/services/payment_allocation_service.rb`
+  - Locks the payment, distribution and individual obligations.
+  - Prevents duplicate processing of a distribution.
+  - Allocates fines first, then monthly contributions, then remaining credit.
+  - Uses database transactions.
+
+- `app/models/member_credit_transaction.rb`
+  - Supports credit and debit ledger entries.
+  - Credit entries must belong to a recipient in the payment distributions.
+  - Debit entries must reference either a fine or a monthly contribution.
+  - Available credit is calculated from ledger entries.
+
+### Migrations not yet applied
+
+The following migrations were last confirmed pending:
+
+- `20261203140635_create_member_credit_transactions.rb`
+- `20261204074201_create_payment_distributions.rb`
+- `20261204101624_add_received_amount_to_payments.rb`
+- `20261204103045_add_payment_distribution_to_payment_allocations.rb`
+- `20261204110749_add_review_details_to_payments.rb`
+
+Do not run migrations until the design and tests have been reviewed and the owner explicitly approves.
+
+`db/structure.sql` remains authoritative because the project uses PostgreSQL-specific features.
+
+### Tests and verification status
+
+Syntax checks reported `Syntax OK` for:
+
+- `app/models/payment.rb`
+- `test/models/payment_test.rb`
+- `app/services/payment_allocation_service.rb`
+- `app/models/payment_distribution.rb`
+- `app/models/member_credit_transaction.rb`
+- `test/models/member_credit_transaction_test.rb`
+
+Payment tests cover:
+
+- Valid and invalid payment attributes.
+- Successful verification and allocation.
+- Rejection when actual amount differs.
+- Distribution total mismatch.
+- Preventing repeated reviews.
+- Preventing modifications after review.
+- Preventing direct status changes.
+- Allowing ordinary edits while pending.
+
+Payment allocation tests cover:
+
+- Verified payment allocation.
+- Rejected payment allocation prevention.
+- Payment and obligation amount limits.
+- Allocating one payment across multiple contributions.
+- Paying another member's contributions.
+
+A duplicate-processing test has been added, but its syntax and execution have not yet been confirmed.
+
+**Important:** The test suite has not yet been run against the current changes. Syntax checks are not proof that tests pass. No migrations have been applied.
+
+### Exact next steps
+
+1. Finish reviewing `PaymentAllocationService` and `PaymentAllocation` tests.
+2. Add and verify a rollback test proving that a failure during allocation rolls back the entire payment review.
+3. Review `MemberCreditTransaction` immutability and safe credit-debit processing.
+4. Inspect all pending migrations and reconcile them with the models and tests.
+5. Run the relevant tests after the owner approves applying migrations.
+6. Inspect `db/structure.sql` after migrations.
+7. Review `git status` and the complete diff.
+8. With the owner's approval, commit and push this coherent payment-workflow milestone to the feature branch.
+9. Update this document with the confirmed test results, commit and push status.
+
+### Conversation handover
+
+Continue with small, explained coding steps. Do not assume a command succeeded without its output. Do not run migrations, stage files, commit or push without explicit approval.
+
+The immediate next task is to finish the allocation rollback test. The owner is working in VS Code under `~/repos/kavuus-api`.
+
+### Current Git position (last confirmed)
+
+- Backend repository: `Pmusyimi42/kavuus-api`.
+- Branch: `feature/chairman-application-approval`.
+- Latest confirmed pushed commit: `0d80307 Add automatic fine assessment service`.
+- Previous financial milestones include:
+  - `fc33d61 Add fine model and validations`
+  - `da5c4c4 Add financial contributions and payment allocations`
+- Earlier membership/API commits include:
+  - `6f9e760 Add membership account activation`
+  - `2105164 Add membership application submission API`
+  - `1932934 Add membership application lifecycle validations`
+  - `ffbe7a3 Initial Rails API setup with membership applications`
+- An additional cleanup commit removed obsolete `db/schema.rb`; exact hash not recorded here.
+- No pull request had been created; the plan was to continue on the feature branch and open a PR when the financial module is ready.
+- **VERIFY IN REPOSITORY:** Git status and latest remote commit were not checked in this session.
+
+### Current uncommitted work (last confirmed conversation position)
+
+The owner had generated `MemberCreditTransaction`:
+
+- `db/migrate/20261203140635_create_member_credit_transactions.rb`
+- `app/models/member_credit_transaction.rb`
+- `test/models/member_credit_transaction_test.rb`
+- `test/fixtures/member_credit_transactions.yml`
+
+The migration was edited to include:
+- Required member reference.
+- Required transaction type.
+- Positive decimal amount (`precision: 10, scale: 2`).
+- Required transaction date.
+- Optional description.
+- Optional payment reference.
+- Optional monthly contribution reference.
+- Database check constraints for `amount > 0` and transaction type in `credit`, `debit`.
+- Index on member and transaction date.
+
+The model was edited to include:
+- `belongs_to :member`
+- optional `belongs_to :payment`
+- optional `belongs_to :monthly_contribution`
+- validations for type, positive amount and transaction date
+- validations ensuring linked payment/contribution belongs to the same member.
+
+The assistant then asked the owner to add this association to `app/models/member.rb`:
+
+```ruby
+has_many :member_credit_transactions,
+         dependent: :restrict_with_error
+```
+
+**The owner has not yet confirmed making this Member association change.** The migration has not been run. No tests for MemberCreditTransaction have been reported. The generated fixture may need review.
+
+### Exact next step for the next conversation
+
+1. Resume by asking whether the owner has added the `has_many :member_credit_transactions` association to `app/models/member.rb`. If not, guide them to add it in VS Code.
+2. Inspect the current versions of:
+   - `app/models/member_credit_transaction.rb`
+   - `db/migrate/20261203140635_create_member_credit_transactions.rb`
+   - `app/models/member.rb`
+3. Review the credit-ledger design before migration, especially:
+   - whether a credit transaction must be linked to a payment, a contribution, or neither for adjustments;
+   - how to prevent duplicate credit deductions for the same monthly contribution;
+   - whether to use an idempotency key or a unique partial index for contribution debits;
+   - how to ensure a credit transaction cannot exceed available member credit under concurrent requests;
+   - whether transaction types should include only `credit`/`debit` or require a separately audited adjustment type.
+4. Write model tests for valid credit/debit transactions, positive amount, valid type, required date, member/payment ownership and member/contribution ownership.
+5. Only after the model/migration design and tests are satisfactory, run the migration and verify `db/structure.sql`.
+6. Then design and implement the credit ledger service and automatic monthly credit deduction.
+7. Continue with the payment allocation service.
+
+Do not jump directly to writing the full allocation service before the credit ledger rules are properly modeled and tested.
+
+---
+
+## 10. Git and milestone workflow
+
+- Continue on `feature/chairman-application-approval` until the financial module is ready.
+- Do not create a pull request prematurely; the owner chose to open one after the financial module is complete.
+- After each coherent milestone:
+  1. Run the relevant tests.
+  2. Inspect `git status` and review staged files.
+  3. Commit with a descriptive message.
+  4. Push the feature branch.
+  5. Update this document's implementation status, test results, commit history and exact next task.
+- Do not commit generated or unrelated files accidentally.
+- Keep `db/structure.sql` included when migrations change the database schema.
+- Never state that a push or deployment succeeded without confirmation from command output.
+
+---
+
+## 11. Conversation handover template
+
+Use this short template when a conversation is nearing its limit:
+
+```text
+KAVUUS HANDOVER
+Date:
+Repository:
+Branch:
+Latest confirmed commit:
+Working tree:
+Current milestone:
+What was completed in this conversation:
+Files changed:
+Tests run and exact results:
+Outstanding issue/blocker:
+Exact next command or code change:
+What the owner should paste/share next:
+Frontend learning activity to resume:
+```
+
+At every new conversation, first read this `PROJECT_CONTEXT.md`, then compare it with the actual repository state (`git status`, current branch, latest commit and relevant files). The repository is the authority for code; this document is the continuity record for requirements, decisions and progress. If they disagree, inspect the code and update this document rather than assuming either is correct.
+
+---
+
+## 12. Initial verification checklist
+
+When the owner next has both repositories available, verify:
+
+- [ ] `kavuus-api`: current branch and `git status`.
+- [ ] `kavuus-api`: latest commit and remote tracking status.
+- [ ] `kavuus-api`: `config/routes.rb` matches the endpoint list above.
+- [ ] `kavuus-api`: current models and migrations match the database summary.
+- [ ] `kavuus-api`: `db/structure.sql` is current.
+- [ ] `kavuus-group`: inspect actual HTML pages and CSS.
+- [ ] `kavuus-group`: inspect JavaScript files and identify implemented event/DOM/form behavior.
+- [ ] `kavuus-group`: identify responsive layout status.
+- [ ] `kavuus-group`: identify any API integration already implemented.
+- [ ] Update the frontend feature table from direct code inspection.
+- [ ] Reconcile the earlier KSh 100-by-10th rule with the later 5th/6th monthly late-fine policy.
+## Current Development Progress — Credit Ledger
+
+Continue the Kavuus API project using the latest PROJECT_CONTEXT.md.
+
+We were implementing the member credit ledger. First inspect the actual repository and compare it with the progress documented in PROJECT_CONTEXT.md.
+
+Our immediate task is to finish PaymentAllocation validation so normal payments and credit debits cannot collectively overpay fines or monthly contributions.
+
+Continue from the recorded checkpoint. Do not restart completed work, assume unverified changes succeeded, or jump ahead. Guide me one small step at a time and wait for me to share the result before proceeding.
+
+I want to understand the code, not merely copy it. Preserve my goal of becoming an independent frontend developer while helping me build Kavuus.
+
+---
+
+# 13. Latest Verified Development Checkpoint — 5 December 2026
+
+**This section supersedes earlier progress and test-status statements where they conflict.**
+
+## Current milestone: Payment distributions and automatic allocation
+
+### Completed implementation
+
+The payment workflow has been extended to support one member paying for multiple recipients.
+
+The implementation includes:
+
+- `PaymentDistribution` records each recipient and their share of a payment.
+- A payment cannot contain duplicate recipients.
+- Distribution totals must equal the declared payment amount before verification.
+- Actual received amounts are recorded separately.
+- A payment is rejected if the actual amount differs from the declared amount.
+- Verified payments are automatically allocated to each recipient.
+- Allocation priority is oldest outstanding fines first, followed by oldest monthly contributions.
+- Remaining money after obligations are cleared is recorded as member credit.
+- `PaymentAllocation` connects allocations to their payment distributions and obligations.
+- `MemberCreditTransaction` maintains the member credit ledger.
+- Payment review and allocation are transactional. A failure during allocation must roll back the entire review.
+
+### Database migration status
+
+All five new migrations were successfully applied to the development database on 5 December 2026.
+
+1. `20261203140635_create_member_credit_transactions`
+2. `20261204074201_create_payment_distributions`
+3. `20261204101624_add_received_amount_to_payments`
+4. `20261204103045_add_payment_distribution_to_payment_allocations`
+5. `20261204110749_add_review_details_to_payments`
+
+All 18 migrations were confirmed as `up` by `bin/rails db:migrate:status`.
+
+The first migration initially failed because its explicit index name exceeded PostgreSQL's 63-character limit. The name was shortened to `idx_unique_payment_credit_member`, after which all migrations completed successfully.
+
+`db/structure.sql` was updated by the migrations and is modified in Git.
+
+## Test results
+
+### Financial test suite
+
+Command:
+
+```bash
+bin/rails test \
+  test/models/payment_test.rb \
+  test/models/payment_distribution_test.rb \
+  test/models/payment_allocation_test.rb \
+  test/models/member_credit_transaction_test.rb \
+  test/models/monthly_contribution_test.rb \
+  test/services/fine_assessment_service_test.rb
+```
+
+Latest confirmed result:
+
+```text
+56 runs, 121 assertions, 0 failures, 0 errors, 0 skips
+```
+
+### Full application test suite
+
+Command:
+
+```bash
+bin/rails test
+```
+
+Latest confirmed result:
+
+```text
+97 runs, 246 assertions, 5 failures, 0 errors, 0 skips
+```
+
+All five failures are in `PasswordsControllerTest`. They concern existing browser password-reset tests that expect flash messages but receive rendered form labels such as "Email address" and "New password".
+
+**Decision:** Defer these password-reset web-controller failures for now because the current development priority is the Kavuus API. Do not modify the password controller merely to make the full suite green. Revisit these failures when the browser authentication workflow is addressed.
+
+The six financial test files pass independently. The full application suite is therefore not completely green.
+
+## Test fixes completed during this milestone
+
+- Changed `PaymentDistribution` deletion protection from the problematic `around_destroy` callback approach to a dedicated `before_destroy` callback.
+- Added a rollback test that simulates a credit-recording failure and checks that payment verification and allocations are rolled back.
+- Corrected the rollback test to use `reviewed_by_id`, the actual reviewer foreign-key column.
+- Corrected the fine-assessment test payment amount to KSh 2,100 so it clears the existing KSh 100 fine and the KSh 2,000 contribution.
+- Removed the unsupported `minitest/mock` require after it caused a `LoadError`. The rollback test temporarily replaces and restores the `MemberCreditTransaction.create!` method.
+
+## Current Git position
+
+Last confirmed branch:
+
+```text
+feature/chairman-application-approval
+```
+
+Last previously confirmed pushed commit:
+
+```text
+0d80307 Add automatic fine assessment service
+```
+
+The working tree was confirmed to contain modified and untracked files before the latest test fixes. These included:
+
+- `app/models/fine.rb`
+- `app/models/member.rb`
+- `app/models/monthly_contribution.rb`
+- `app/models/payment.rb`
+- `app/models/payment_allocation.rb`
+- `app/models/payment_distribution.rb` (new)
+- `app/models/member_credit_transaction.rb` (new)
+- `app/services/payment_allocation_service.rb` (new)
+- Five new migrations
+- New financial fixtures and tests
+- `db/structure.sql`
+- `PROJECT_CONTEXT.md`
+
+The payment, fine-assessment and rollback test files were subsequently edited. **Run `git status` again to establish the exact current working tree.**
+
+No commit or push has been confirmed for this milestone. Nothing should be staged, committed or pushed without the owner's explicit authorization.
+
+## Next steps
+
+1. Review the current `git status` and branch.
+2. Review the complete diff, especially the financial models, allocation service, migrations and tests.
+3. Continue reviewing `PaymentAllocation` validation to ensure ordinary payment allocations and member-credit debits cannot collectively overpay an obligation.
+4. Review credit-ledger immutability, duplicate debit protection and concurrency safety.
+5. Run the financial tests again after any further changes.
+6. Decide when this coherent milestone is ready for staging and committing.
+7. Obtain the owner's authorization before committing and pushing.
+8. Update this document with the confirmed commit and push details.
+
+## Important deferred work
+
+- Password-reset browser-controller test failures: five known failures, deferred.
+- Monthly contribution generation and automatic application of available member credit.
+- Roles and permissions, including Chairman-only membership approval and authorized payment verification.
+- Payment submission and review API endpoints.
+- Member credit balance and transaction API endpoints.
+- Dispatch and repayment workflows.
+- Frontend integration using vanilla JavaScript.
+
+## Handover instructions
+
+Continue from the latest verified repository state, not from outdated status statements in earlier sections.
+
+The owner is working in VS Code under:
+
+```text
+~/repos/kavuus-api
+```
+
+Use small steps, explain important technical decisions and wait for command output before assuming success. Preserve the owner's goal of learning frontend development independently while building the Kavuus product.
+
+Do not run migrations, stage files, commit or push without explicit authorization.
+
+
+
+---
+
+# 14. Latest Verified Checkpoint — 5 December 2026
+
+**This section supersedes earlier implementation, test and Git status statements where they conflict.**
+
+## Completed financial workflow
+
+The following components have been implemented:
+
+- `Payment`: controlled payment review, actual amount recording, rejection of amount mismatches and protection against modification after review.
+- `PaymentDistribution`: records payment shares for individual recipients and prevents duplicate recipients within one payment.
+- `PaymentAllocation`: connects verified payments and distributions to fines or monthly contributions.
+- `PaymentAllocationService`: automatically allocates funds to the oldest outstanding fines first, then oldest monthly contributions, and finally records excess as member credit.
+- `MemberCreditTransaction`: maintains an auditable credit/debit ledger.
+- `MemberCreditDebitService`: handles credit deductions against fines or contributions.
+- `FineAssessmentService`: assesses contribution late-payment fines.
+- Concurrency protection and transaction rollback tests have been added.
+
+## Database
+
+The following five migrations have been successfully applied:
+
+1. `20261203140635_create_member_credit_transactions`
+2. `20261204074201_create_payment_distributions`
+3. `20261204101624_add_received_amount_to_payments`
+4. `20261204103045_add_payment_distribution_to_payment_allocations`
+5. `20261204110749_add_review_details_to_payments`
+
+All 18 migrations were previously confirmed as `up`.
+
+`db/structure.sql` is the authoritative database schema dump.
+
+## Latest verified financial tests
+
+The following command was executed successfully:
+
+```bash
+bin/rails test \
+  test/models/payment_test.rb \
+  test/models/payment_distribution_test.rb \
+  test/models/payment_allocation_test.rb \
+  test/models/member_credit_transaction_test.rb \
+  test/models/monthly_contribution_test.rb \
+  test/services/fine_assessment_service_test.rb \
+  test/services/member_credit_debit_service_test.rb \
+  test/services/member_credit_concurrency_test.rb
+```
+
+Result:
+
+```text
+69 runs, 165 assertions, 0 failures, 0 errors, 0 skips
+```
+
+The previously failing test concerning combined payment allocations and member-credit debits was corrected.
+
+The dedicated concurrency tests also pass.
+
+**Important:** This confirms the focused financial suite, not the entire application test suite. The five previously reported password-reset controller test failures remain deferred until browser authentication work resumes.
+
+## Latest Git status
+
+Repository:
+
+```text
+~/repos/kavuus-api
+```
+
+Branch:
+
+```text
+feature/chairman-application-approval
+```
+
+The branch was confirmed up to date with:
+
+```text
+origin/feature/chairman-application-approval
+```
+
+Latest `git diff --check` completed without reporting errors.
+
+The working tree contains:
+
+- 10 modified tracked files.
+- 17 untracked files.
+- No staged changes.
+
+The tracked-file diff summary was:
+
+```text
+10 files changed, 861 insertions(+), 141 deletions(-)
+```
+
+This summary excludes untracked files.
+
+No commit or push has been made for this milestone. Do not stage, commit or push without the owner's explicit approval.
+
+## Outstanding review items
+
+1. Review the complete financial implementation before committing.
+2. Inspect `PaymentAllocation` validation, especially unsupported polymorphic obligation types and validation ordering.
+3. Confirm that ordinary payment allocations and member-credit debits cannot collectively exceed an obligation's balance.
+4. Review ledger immutability and duplicate debit protection.
+5. Consider whether the concurrency tests adequately cover all relevant race conditions.
+6. Review all new migrations, fixtures and tests.
+7. Run the focused financial suite again if further code changes are made.
+8. Review the full application test suite when appropriate.
+9. Obtain approval before staging, committing or pushing.
+
+## Next development step
+
+Continue reviewing `PaymentAllocation` validation.
+
+Pay particular attention to the order of these validations:
+
+- `allocation_must_not_exceed_obligation`
+- `allocatable_type_must_be_supported`
+
+The obligation-balance validation currently assumes that the polymorphic target supports payment allocations and member-credit transactions. An unsupported target could therefore raise a `NoMethodError` before the supported-type validation reports a normal validation error.
+
+Investigate and test this behavior before changing the code.
+
+## Handover instructions
+
+Continue in small steps. Explain the purpose of each change, wait for terminal output, and do not assume a command succeeded without confirmation.
+
+Preserve the owner's goal of becoming independent in HTML, CSS and vanilla JavaScript. Backend development must not permanently displace frontend learning.
+
+Do not run migrations, stage files, commit or push without explicit authorization.
+
+
+## 15. Latest Verified Checkpoint — 5 December 2026
+
+**This section supersedes earlier progress and test-status statements where they conflict.**
+
+### Financial workflow safeguards completed
+
+The following protections have been implemented:
+
+1. Persisted member credit transactions cannot be updated or deleted through the model.
+2. Credit cannot exceed the recipient's original payment distribution.
+3. Credit validation accounts for ordinary payment allocations and other credit entries.
+4. Payment allocations cannot be modified or deleted through the model.
+5. Allocations must belong to the correct payment distribution recipient.
+6. Ordinary payment allocations and credit debits cannot collectively exceed an obligation.
+7. Payment distributions can only be added, changed or deleted while the payment is pending.
+8. Payments are reviewed through the controlled `review!` workflow.
+9. Payment amount mismatches result in rejection.
+10. Payment allocation prioritizes outstanding fines, then monthly contributions, and finally member credit.
+
+### Concurrency protection
+
+Concurrency tests cover:
+
+1. Two simultaneous credit debits competing for the same available credit.
+2. A payment allocation and credit debit competing for the same contribution.
+3. Two simultaneous payments competing to pay the same contribution.
+
+A deadlock was encountered when concurrent payment reviews attempted to acquire locks involving the same member.
+
+The payment review workflow was updated to lock the relevant recipient and reviewer member records in ascending ID order before updating review details.
+
+The concurrency tests now pass.
+
+### Latest focused financial test results
+
+Latest confirmed command:
+
+`bin/rails test test/models/payment_test.rb test/models/payment_distribution_test.rb test/models/payment_allocation_test.rb test/models/member_credit_transaction_test.rb test/models/monthly_contribution_test.rb test/services/fine_assessment_service_test.rb test/services/member_credit_debit_service_test.rb test/services/member_credit_concurrency_test.rb`
+
+Latest confirmed result:
+
+`76 runs, 194 assertions, 0 failures, 0 errors, 0 skips`
+
+### Git status and handover
+
+- No files have been staged.
+- No commit or push has been made.
+- `git diff --check` reported no errors.
+- Next task: review `PaymentAllocation` validation, especially unsupported polymorphic targets and validation ordering.
+- Continue in small steps and preserve frontend learning in HTML, CSS and vanilla JavaScript.
+- Do not run migrations, stage, commit or push without explicit authorization.

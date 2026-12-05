@@ -4,6 +4,9 @@ class MonthlyContribution < ApplicationRecord
          as: :allocatable,
          dependent: :restrict_with_error
 
+  has_many :member_credit_transactions,
+         dependent: :restrict_with_error
+
   validates :contribution_month, presence: true
   validates :contribution_month,
             uniqueness: { scope: :member_id }
@@ -14,15 +17,28 @@ class MonthlyContribution < ApplicationRecord
   validate :contribution_month_must_be_first_day
 
   def amount_paid
-    payment_allocations.sum(:amount)
+    normal_payments = payment_allocations.sum(:amount)
+
+    credit_payments = member_credit_transactions
+                        .where(transaction_type: "debit")
+                        .sum(:amount)
+
+    normal_payments + credit_payments
   end
 
   def amount_paid_by(date)
-    payment_allocations
-      .joins(:payment)
-      .where(payments: { status: "verified" })
-      .where("payments.payment_date <= ?", date)
-      .sum(:amount)
+    normal_payments = payment_allocations
+                        .joins(:payment)
+                        .where(payments: { status: "verified" })
+                        .where("payments.payment_date <= ?", date)
+                        .sum(:amount)
+
+    credit_payments = member_credit_transactions
+                        .where(transaction_type: "debit")
+                        .where("transaction_date <= ?", date)
+                        .sum(:amount)
+
+    normal_payments + credit_payments
   end
 
   def outstanding_balance

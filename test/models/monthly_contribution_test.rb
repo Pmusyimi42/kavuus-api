@@ -110,12 +110,14 @@ class MonthlyContributionTest < ActiveSupport::TestCase
       payment_method: "mpesa"
     )
 
-    payment.verify!(verifier: @member)
-
-    PaymentAllocation.create!(
-      payment: payment,
-      allocatable: contribution,
+    payment.payment_distributions.create!(
+      member: @member,
       amount: 2000
+    )
+
+    payment.review!(
+      actual_amount: 2000,
+      reviewer: @member
     )
 
     assert_equal 2000, contribution.amount_paid_by(Date.new(2026, 12, 5))
@@ -134,12 +136,14 @@ class MonthlyContributionTest < ActiveSupport::TestCase
       payment_method: "mpesa"
     )
 
-    payment.verify!(verifier: @member)
-
-    PaymentAllocation.create!(
-      payment: payment,
-      allocatable: contribution,
+    payment.payment_distributions.create!(
+      member: @member,
       amount: 2000
+    )
+
+    payment.review!(
+      actual_amount: 2000,
+      reviewer: @member
     )
 
     assert_equal 0, contribution.amount_paid_by(Date.new(2026, 12, 5))

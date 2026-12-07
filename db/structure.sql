@@ -61,6 +61,42 @@ ALTER SEQUENCE public.fines_id_seq OWNED BY public.fines.id;
 
 
 --
+-- Name: leadership_appointments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.leadership_appointments (
+    id bigint NOT NULL,
+    member_id bigint NOT NULL,
+    "position" character varying NOT NULL,
+    start_date date NOT NULL,
+    end_date date,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT valid_leadership_appointment_dates CHECK (((end_date IS NULL) OR (end_date >= start_date))),
+    CONSTRAINT valid_leadership_position CHECK ((("position")::text = ANY ((ARRAY['chairperson'::character varying, 'vice_chairperson'::character varying, 'treasurer'::character varying, 'secretary'::character varying])::text[])))
+);
+
+
+--
+-- Name: leadership_appointments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.leadership_appointments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: leadership_appointments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.leadership_appointments_id_seq OWNED BY public.leadership_appointments.id;
+
+
+--
 -- Name: member_credit_transactions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -414,6 +450,13 @@ ALTER TABLE ONLY public.fines ALTER COLUMN id SET DEFAULT nextval('public.fines_
 
 
 --
+-- Name: leadership_appointments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leadership_appointments ALTER COLUMN id SET DEFAULT nextval('public.leadership_appointments_id_seq'::regclass);
+
+
+--
 -- Name: member_credit_transactions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -490,6 +533,14 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 ALTER TABLE ONLY public.fines
     ADD CONSTRAINT fines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: leadership_appointments leadership_appointments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leadership_appointments
+    ADD CONSTRAINT leadership_appointments_pkey PRIMARY KEY (id);
 
 
 --
@@ -587,6 +638,20 @@ CREATE UNIQUE INDEX idx_unique_payment_credit_member ON public.member_credit_tra
 
 
 --
+-- Name: index_active_appointment_per_member; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_active_appointment_per_member ON public.leadership_appointments USING btree (member_id) WHERE (end_date IS NULL);
+
+
+--
+-- Name: index_active_appointment_per_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_active_appointment_per_position ON public.leadership_appointments USING btree ("position") WHERE (end_date IS NULL);
+
+
+--
 -- Name: index_active_membership_applications_on_email; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -612,6 +677,13 @@ CREATE INDEX index_fines_on_member_id ON public.fines USING btree (member_id);
 --
 
 CREATE INDEX index_fines_on_monthly_contribution_id ON public.fines USING btree (monthly_contribution_id);
+
+
+--
+-- Name: index_leadership_appointments_on_member_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_leadership_appointments_on_member_id ON public.leadership_appointments USING btree (member_id);
 
 
 --
@@ -926,6 +998,14 @@ ALTER TABLE ONLY public.fines
 
 
 --
+-- Name: leadership_appointments fk_rails_ae58984efe; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leadership_appointments
+    ADD CONSTRAINT fk_rails_ae58984efe FOREIGN KEY (member_id) REFERENCES public.members(id);
+
+
+--
 -- Name: payment_allocations fk_rails_f28de73578; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -940,6 +1020,7 @@ ALTER TABLE ONLY public.payment_allocations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207065500'),
 ('20261204110749'),
 ('20261204103045'),
 ('20261204101624'),

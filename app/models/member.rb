@@ -2,6 +2,7 @@
 class Member < ApplicationRecord
   belongs_to :user
   has_many :monthly_contributions, dependent: :restrict_with_error
+  has_many :leadership_appointments, dependent: :restrict_with_error
 
 
   has_many :approved_applications,
@@ -10,7 +11,7 @@ class Member < ApplicationRecord
            dependent: :nullify
 
   has_many :payments, dependent: :restrict_with_error
-   has_many :payment_distributions, dependent: :restrict_with_error
+  has_many :payment_distributions, dependent: :restrict_with_error
 
   has_many :verified_payments,
           class_name: "Payment",
@@ -24,6 +25,8 @@ class Member < ApplicationRecord
          dependent: :restrict_with_error
 
   before_validation :assign_membership_number, on: :create
+  after_update :end_active_leadership_appointments,
+             if: :leadership_ineligibility_status_changed?
 
   STATUSES = %w[pending active suspended exited].freeze
 
@@ -59,5 +62,15 @@ class Member < ApplicationRecord
 
   def assign_membership_number
     self.membership_number ||= self.class.next_membership_number
+  end
+
+  def leadership_ineligibility_status_changed?
+    saved_change_to_status? && %w[suspended exited].include?(status)
+  end
+
+  def end_active_leadership_appointments
+    leadership_appointments.where(end_date: nil).find_each do |appointment|
+      appointment.update!(end_date: Date.current)
+    end
   end
 end

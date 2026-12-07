@@ -87,10 +87,12 @@ config.middleware.use ActionDispatch::Session::CookieStore
 
 ### Frontend stack
 
-- HTML
-- CSS
-- Vanilla JavaScript
-- No React or other frontend framework at this stage.
+- React (planned frontend framework).
+- JavaScript.
+- HTML and CSS.
+- Existing frontend repository currently contains HTML/CSS/vanilla JavaScript.
+- Future frontend development will progressively transition to React.
+
 
 ### Local development environment
 
@@ -324,7 +326,7 @@ Frontend learning priorities:
 7. Use Fetch API to call the Rails API and handle success/errors.
 8. Connect real membership application and account activation flows.
 9. Build member and leadership dashboard features progressively.
-10. Do not introduce React until the owner is comfortable building these features with vanilla JavaScript.
+10. Use React for frontend development. Continue teaching HTML, CSS and JavaScript fundamentals alongside React development. Guide implementation progressively so the owner understands the code rather than merely copying complete solutions.
 
 ---
 
@@ -1036,3 +1038,369 @@ Latest confirmed result:
 - Next task: review `PaymentAllocation` validation, especially unsupported polymorphic targets and validation ordering.
 - Continue in small steps and preserve frontend learning in HTML, CSS and vanilla JavaScript.
 - Do not run migrations, stage, commit or push without explicit authorization.
+
+## Latest Financial Module Milestone — 5 December 2026
+
+### Implemented
+
+- Member credit transaction ledger.
+- Payment distributions, allowing one payment to be distributed among recipients.
+- Payment review and verification workflow, including rejection when the received amount differs from the declared amount.
+- Payment allocation service.
+- Allocation priority: oldest outstanding fines first, oldest monthly contributions second, and remaining funds to member credit only after all obligations are cleared.
+- Member credit debit service.
+- Transactional payment review and allocation rollback protection.
+- Row locking and concurrency safeguards for financial operations.
+- Tests covering fine-first allocation, oldest-fine priority, duplicate processing, credit transactions, debit concurrency and payment review rollback.
+
+### Latest targeted financial test results
+
+Command:
+
+`bin/rails test test/models/payment_test.rb test/models/payment_distribution_test.rb test/models/payment_allocation_test.rb test/models/member_credit_transaction_test.rb test/models/monthly_contribution_test.rb test/services/fine_assessment_service_test.rb test/services/member_credit_debit_service_test.rb test/services/member_credit_concurrency_test.rb`
+
+Result:
+
+`78 runs, 207 assertions, 0 failures, 0 errors, 0 skips`
+
+### Full test suite
+
+Command:
+
+`bin/rails test`
+
+Result:
+
+`119 runs, 332 assertions, 5 failures, 0 errors, 0 skips`
+
+All five failures occurred in `PasswordsControllerTest`. They involve expected password-reset flash messages versus actual form-label text. These are HTML/password-controller test failures and have not been investigated or resolved. Do not claim the complete test suite passes.
+
+### Latest Git checkpoint
+
+- Repository: `Pmusyimi42/kavuus-api`
+- Branch: `feature/chairman-application-approval`
+- Commit: `ead8469`
+- Commit message: `Build payment distributions and member credit allocation`
+- Files committed: 26
+- Push to `origin/feature/chairman-application-approval`: successful.
+- No pull request created.
+- Working-tree cleanliness still needs verification.
+
+### Remaining work
+
+- Map the existing API routes and controllers.
+- Identify API endpoints versus generated HTML/browser controllers.
+- Review authentication and authorization routes.
+- Implement and test Chairman-only membership application approval.
+- Continue with the remaining financial API endpoints.
+- Integrate the frontend with the API using vanilla JavaScript.
+
+### Exact next task
+
+Run:
+
+`bin/rails routes`
+
+Inspect `config/routes.rb` and the corresponding controllers. Establish an accurate API endpoint inventory before implementing more features.
+
+
+# Kavuus Governance and Authorization
+
+## 1. Fixed Leadership Structure
+
+Kavuus uses a fixed leadership structure with predefined responsibilities and permissions.
+
+The five system roles are:
+
+1. Chairperson
+2. Vice Chairperson
+3. Treasurer
+4. Secretary
+5. Ordinary Member
+
+Roles and their permissions are defined by the application. Users cannot create custom roles or freely modify role permissions.
+
+## 2. Role Responsibilities
+
+### Chairperson
+- Provides overall group leadership.
+- Oversees group administration.
+- Leads official meetings.
+- Manages leadership assignments.
+- Views group membership and financial records.
+- Publishes group announcements.
+- Exercises authorized administrative permissions.
+
+### Vice Chairperson
+- Assists the Chairperson.
+- Provides deputy leadership.
+- Assumes delegated responsibilities when necessary.
+- Views group membership and financial records.
+- Assists with meetings.
+- Publishes group announcements.
+
+### Treasurer
+- Manages financial records.
+- Records contributions.
+- Manages fines.
+- Oversees financial administration.
+- Views group membership.
+- Participates in membership application approval.
+
+### Secretary
+- Maintains membership and administrative records.
+- Maintains meeting records and minutes.
+- Manages official group communications.
+- Publishes group announcements.
+- Views group membership.
+- Participates in membership application approval.
+
+### Ordinary Member
+- Views personal account information.
+- Has limited access to group membership information.
+- Participates in group activities and meetings.
+- Makes contributions and fulfils group obligations.
+- Participates in membership application approval.
+
+## 3. Approved Permission Matrix
+
+| Permission | Chairperson | Vice Chairperson | Treasurer | Secretary | Member |
+|---|---|---|---|---|---|
+| View personal account | Yes | Yes | Yes | Yes | Yes |
+| View group membership | Yes | Yes | Yes | Yes | Limited |
+| Approve applications | Yes | Yes | Yes | Yes | Yes |
+| Manage financial records | View | View | Manage | No | Own records |
+| Record contributions | View | View | Yes | No | No |
+| Manage fines | View | View | Yes | No | No |
+| Manage meetings | Lead | Assist | No | Record | Participate |
+| Publish announcements | Yes | Yes | No | Yes | No |
+| Manage leadership assignments | Yes | No | No | No | No |
+
+## 4. Membership Application Approval
+
+Membership application approval is not exclusively a Chairperson responsibility.
+
+Existing members are permitted to approve applications according to the group's membership approval rules.
+
+One existing member may approve multiple applications.
+
+The application must enforce the established approval requirements and prevent unauthorized or duplicate processing.
+
+## 5. Leadership Assignments
+
+- Leadership positions are fixed.
+- Leadership assignments can change when members are elected or appointed.
+- Changing the person holding a position must not change that position's predefined permissions.
+- Leadership appointment history must be retained for accountability.
+- The Chairperson has permission to manage leadership assignments.
+
+## 6. Authorization Design Principles
+
+- Rails is responsible for enforcing authentication and authorization.
+- React must never be treated as the authority for access control.
+- Restricted operations must be checked on the backend.
+- Users must not gain permissions by manipulating frontend requests.
+- Financial operations must maintain appropriate accountability and audit trails.
+- Role definitions and permission mappings should be centralized rather than scattered across controllers.
+
+## 7. Implementation Status
+
+Status: Governance structure and proposed permission matrix approved.
+
+Implementation: Pending.
+
+The next development task is to inspect the existing models and determine how roles, membership associations and leadership assignments should be implemented without disrupting existing functionality.
+### Remaining backend and frontend work
+
+- Establish fixed leadership roles and predefined permissions.
+- Implement leadership assignments and appointment history.
+- Implement authorization for protected API operations.
+- Preserve existing-member membership application approval.
+- Complete authentication integration between React and Rails.
+- Implement remaining financial API endpoints.
+- Integrate React with the Rails API.
+- Resolve the five known PasswordsControllerTest failures.
+- Complete security review and deployment configuration.
+
+## API Architecture Investigation — 7 December 2026
+
+### Routes
+
+The application currently exposes two business API endpoints:
+
+- POST /api/membership_applications
+- POST /api/membership_activations
+
+Browser authentication routes:
+
+- SessionsController
+- PasswordsController
+
+Infrastructure routes include Rails health checks, Action Mailbox and Active Storage.
+
+### Authentication findings
+
+- Authentication concern implements database-backed Rails sessions.
+- Session identification uses a signed, HTTP-only cookie.
+- ApplicationController inherits from ActionController::Base.
+- Public API controllers inherit directly from ActionController::API.
+- Existing API controllers do not automatically include the Authentication concern.
+
+### Frontend architecture decision
+
+React + Rails API + PostgreSQL.
+
+Cookie-based authentication is being investigated for React integration.
+No new authentication mechanism has been implemented.
+
+### Next task
+
+Inspect existing models, associations and services to establish the role-assignment and authorization architecture before implementation.
+
+
+# Development Update — 7 December 2026
+
+## Leadership Appointment Implementation
+
+The fixed leadership structure has been implemented at the model and service level.
+
+### Approved roles
+
+1. Chairperson
+2. Vice Chairperson
+3. Treasurer
+4. Secretary
+5. Ordinary Member
+
+Ordinary Member is the default role for active members who do not hold a leadership office. It does not require a leadership appointment record.
+
+### Database implementation
+
+Created the `leadership_appointments` table with:
+
+- Member foreign key.
+- Position.
+- Start date.
+- End date.
+- Timestamps.
+- Database check constraint restricting positions to the four leadership offices.
+- Database check constraint preventing end dates before start dates.
+- Partial unique index allowing only one active holder per position.
+- Partial unique index preventing one member from holding multiple active positions.
+
+Migration:
+`20261207065500_create_leadership_appointments.rb`
+
+Schema format: `db/structure.sql`.
+
+### LeadershipAppointment model
+
+File: `app/models/leadership_appointment.rb`
+
+Implemented:
+
+- Validation of leadership positions.
+- Only active members can receive appointments.
+- Automatic appointment start date.
+- One active appointment per member.
+- One active holder per position.
+- Immutable appointment details.
+- Ended appointments cannot be reopened.
+- Appointment end date cannot precede start date.
+
+Tests:
+`test/models/leadership_appointment_test.rb`
+
+Result: 10 runs, 29 assertions, 0 failures, 0 errors.
+
+### LeadershipAppointmentService
+
+File: `app/services/leadership_appointment_service.rb`
+
+Implemented:
+
+- Chairperson authorization.
+- Active appointee validation.
+- Prevention of multiple active leadership positions.
+- Replacement of an existing office holder.
+- Preservation of appointment history.
+- Transactional appointment changes.
+- Locking of relevant member records.
+- Invalid position rejection.
+
+Tests:
+`test/services/leadership_appointment_service_test.rb`
+
+Result: 8 runs, 13 assertions, 0 failures, 0 errors.
+
+### Automatic appointment closure
+
+Updated `app/models/member.rb`.
+
+When an active member changes status to suspended or exited:
+
+- All their active leadership appointments are automatically ended.
+- Historical appointment records are preserved.
+- The member status change and appointment closure happen in the same transaction.
+- Reactivation does not reopen previous appointments.
+
+Tests:
+`test/models/member_test.rb`
+
+Result: 5 runs, 7 assertions, 0 failures, 0 errors.
+
+### Combined leadership test result
+
+Command:
+
+`bin/rails test test/models/leadership_appointment_test.rb test/services/leadership_appointment_service_test.rb test/models/member_test.rb`
+
+Result:
+
+- 23 runs
+- 49 assertions
+- 0 failures
+- 0 errors
+- 0 skips
+
+## Governance rules reaffirmed
+
+- Only the active Chairperson can manage leadership assignments.
+- All five roles can approve membership applications, subject to the established application approval rules.
+- Leadership positions remain fixed; office holders can change.
+- Previous appointments must remain available as historical records.
+- Ordinary members do not need appointment records.
+- Rails enforces authorization; React is not trusted to enforce permissions.
+
+## Current implementation status
+
+Completed:
+- Leadership appointment database migration.
+- LeadershipAppointment model.
+- LeadershipAppointmentService.
+- Automatic appointment closure on suspension and exit.
+- Tests for all three components.
+
+Not yet implemented:
+- Leadership API endpoints.
+- API-level authentication and authorization integration.
+- Leadership appointment history endpoint.
+- React leadership management interface.
+
+## Exact next task
+
+Build the leadership management API, beginning with an inspection of the existing API controllers and authentication conventions.
+
+Planned endpoints:
+
+- `GET /api/leadership` — view current leadership.
+- `POST /api/leadership/appointments` — appoint or replace an office holder.
+- `GET /api/leadership/appointments/history` — view appointment history.
+
+The backend must enforce Chairperson-only appointment management.
+
+Membership application approval remains available to all active members.
+
+Frontend direction: React + Rails API + PostgreSQL. Continue teaching HTML, CSS and JavaScript fundamentals alongside React development.
+
+Do not assume API authentication integration is complete. Investigate the existing cookie-based session implementation before choosing the integration approach.

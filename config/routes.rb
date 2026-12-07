@@ -5,6 +5,8 @@ Rails.application.routes.draw do
   resources :passwords, param: :token, only: %i[new create edit update]
 
   namespace :api do
+    resource :session, only: [ :create, :destroy ], controller: "sessions"
+
     resources :membership_applications, only: [ :create ]
     resources :membership_activations, only: [ :create ]
   end

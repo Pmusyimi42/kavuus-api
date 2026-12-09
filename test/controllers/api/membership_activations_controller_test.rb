@@ -7,7 +7,7 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
       password: "password123"
     )
 
-    @approver = Member.create!(
+     @reviewer = Member.create!(
       membership_number: "CHAIR-#{SecureRandom.hex(4)}",
       full_name: "Test Chairman",
       phone_number: "0712345678",
@@ -113,7 +113,7 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
       phone_number: "0712345690",
       email_address: "applicant-#{SecureRandom.hex(4)}@example.com",
       status: "approved",
-      approver: @approver
+      reviewer: @reviewer
     )
   end
 end

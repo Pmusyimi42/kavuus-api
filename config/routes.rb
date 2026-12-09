@@ -9,6 +9,12 @@ Rails.application.routes.draw do
 
     resources :membership_applications, only: [ :create ]
     resources :membership_activations, only: [ :create ]
+
+    get "membership_applications",
+        to: "membership_application_reviews#index"
+
+    post "membership_applications/:id/review",
+        to: "membership_application_reviews#create"
   end
 
   root to: "rails/health#show"

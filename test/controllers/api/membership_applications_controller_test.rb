@@ -113,8 +113,8 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
             phone_number: "0712345678",
             email_address: "peter@example.com",
             status: "approved",
-            approved_by_id: 2,
-            approved_at: Time.current,
+            reviewed_by_id: 2,
+            reviewed_at: Time.current,
             activated_at: Time.current
           }
         },
@@ -127,8 +127,8 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
     )
 
     assert_equal "pending", application.status
-    assert_nil application.approved_by_id
-    assert_nil application.approved_at
+    assert_nil application.reviewed_by_id
+    assert_nil application.reviewed_at
     assert_nil application.activated_at
   end
 end

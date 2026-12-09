@@ -106,18 +106,20 @@ This section records rules agreed during product design. A rule being documented
 
 ### Membership and governance
 
+- Each member has an individual login account.
+- Membership numbers follow `KAV-0001`, `KAV-0002`, etc. They are automatically assigned on activation, permanent and never reused. PostgreSQL sequence gaps after rollbacks are acceptable.
 - New applicants submit a membership application.
-- **Only the Chairman** may approve or reject an application. Existing members generally do not have approval authority.
-- Chairman approval and role/permission enforcement are intentionally deferred until the roles-and-permissions module is designed.
+- Only an active Chairperson or active Vice Chairperson may view, approve or reject pending membership applications.
+- Either office-holder may act independently; the other office-holder does not need to countersign.
+- A reviewer must be an active member with a current Chairperson or Vice Chairperson appointment.
+- Treasurer, Secretary, Ordinary Members, suspended members and former office-holders are not authorized to review applications.
 - An applicant does not receive a user account merely by submitting an application.
-- After approval, the applicant receives an activation link.
+- After approval, an activation link can be generated for the applicant.
 - Activation tokens expire after 24 hours. Store only the token digest, not the raw token.
 - Successful activation creates the User account and Member record.
 - Rejected applications remain in the database for history.
 - A rejected applicant may apply again using the same email address. The old rejected record remains unchanged and a new pending application is created.
-- Pending and approved applications must not have duplicate active email addresses.
-- Each member has an individual login account.
-- Membership numbers follow `KAV-0001`, `KAV-0002`, etc. They are automatically assigned, permanent and never reused. PostgreSQL sequence gaps after rollbacks are acceptable.
+- Pending and approved applications must not have duplicate email addresses.
 
 ### Group contribution and dispatch rules
 
@@ -207,7 +209,7 @@ The following reflects models/migrations described or shown during development. 
 - Member deletion is restricted by dependent financial records.
 
 **MembershipApplication**
-- Fields include full name, phone number, email address, status, approver (`approved_by_id`), approval timestamp, activation timestamp, activation token digest/expiry and activated user.
+- Fields include full name, phone number, email address, status, reviewer (`reviewed_by_id`), review timestamp (`reviewed_at`), activation timestamp, activation token digest/expiry and activated user.
 - Status values: `pending`, `approved`, `rejected`.
 - Conditional unique email index for `pending` and `approved` records.
 - Rejected applications may reuse an email address in a new application.
@@ -389,7 +391,7 @@ Earlier focused tests:
 7. Add immutable/auditable financial transaction behavior and prevent duplicate credit deductions.
 8. Build dispatch, repayment and associated fine logic.
 9. Build reports and reconciliation.
-10. Implement roles and permissions, including Chairman-only membership approval and authorized payment verification.
+10. Complete remaining roles and permissions, including authorized payment verification.
 11. Complete login/session API and frontend authentication integration.
 12. Connect frontend pages to API.
 13. Add comprehensive request/service/model tests.
@@ -400,7 +402,7 @@ Earlier focused tests:
 ## 8. Important technical decisions
 
 - **Rails API + PostgreSQL:** backend is a separate Rails API; frontend remains a separate HTML/CSS/JavaScript project.
-- **Vanilla JavaScript first:** React is deliberately deferred to support the owner's frontend learning objective.
+- **React selected:** The frontend architecture decision was updated on 7 December 2026 to React + Rails API + PostgreSQL. React is not yet implemented. Continue teaching HTML, CSS and JavaScript fundamentals alongside React development.
 - **Membership activation:** account creation occurs after approval and token activation, not at application submission.
 - **Token security:** only token digest is stored; raw token is returned/sent only for activation. Expiry is 24 hours.
 - **Membership number sequence:** PostgreSQL sequence provides unique concurrent numbering; gaps after rollback are acceptable.
@@ -832,11 +834,11 @@ No commit or push has been confirmed for this milestone. Nothing should be stage
 
 - Password-reset browser-controller test failures: five known failures, deferred.
 - Monthly contribution generation and automatic application of available member credit.
-- Roles and permissions, including Chairman-only membership approval and authorized payment verification.
+- Complete remaining role and permission integrations, including authorized payment verification.
 - Payment submission and review API endpoints.
 - Member credit balance and transaction API endpoints.
 - Dispatch and repayment workflows.
-- Frontend integration using vanilla JavaScript.
+- Frontend migration to React and integration with the Rails API.
 
 ## Handover instructions
 
@@ -1145,7 +1147,6 @@ Roles and their permissions are defined by the application. Users cannot create 
 - Manages fines.
 - Oversees financial administration.
 - Views group membership.
-- Participates in membership application approval.
 
 ### Secretary
 - Maintains membership and administrative records.
@@ -1153,22 +1154,20 @@ Roles and their permissions are defined by the application. Users cannot create 
 - Manages official group communications.
 - Publishes group announcements.
 - Views group membership.
-- Participates in membership application approval.
 
 ### Ordinary Member
 - Views personal account information.
 - Has limited access to group membership information.
 - Participates in group activities and meetings.
 - Makes contributions and fulfils group obligations.
-- Participates in membership application approval.
 
 ## 3. Approved Permission Matrix
-
 | Permission | Chairperson | Vice Chairperson | Treasurer | Secretary | Member |
 |---|---|---|---|---|---|
 | View personal account | Yes | Yes | Yes | Yes | Yes |
 | View group membership | Yes | Yes | Yes | Yes | Limited |
-| Approve applications | Yes | Yes | Yes | Yes | Yes |
+| View pending applications | Yes | Yes | No | No | No |
+| Approve/reject applications | Yes | Yes | No | No | No |
 | Manage financial records | View | View | Manage | No | Own records |
 | Record contributions | View | View | Yes | No | No |
 | Manage fines | View | View | Yes | No | No |
@@ -1178,13 +1177,14 @@ Roles and their permissions are defined by the application. Users cannot create 
 
 ## 4. Membership Application Approval
 
-Membership application approval is not exclusively a Chairperson responsibility.
 
-Existing members are permitted to approve applications according to the group's membership approval rules.
-
-One existing member may approve multiple applications.
-
-The application must enforce the established approval requirements and prevent unauthorized or duplicate processing.
+- Only an active Chairperson or active Vice Chairperson may review pending membership applications.
+- Either authorized office-holder may independently approve or reject an application.
+- No countersignature is required from the other office-holder.
+- The backend must verify the reviewer's active membership and current leadership appointment.
+- Every decision must record the reviewer and review timestamp.
+- An application can only be reviewed once.
+- Unauthorized users must be rejected by the Rails API.
 
 ## 5. Leadership Assignments
 
@@ -1215,7 +1215,6 @@ The next development task is to inspect the existing models and determine how ro
 - Establish fixed leadership roles and predefined permissions.
 - Implement leadership assignments and appointment history.
 - Implement authorization for protected API operations.
-- Preserve existing-member membership application approval.
 - Complete authentication integration between React and Rails.
 - Implement remaining financial API endpoints.
 - Integrate React with the Rails API.
@@ -1366,7 +1365,8 @@ Result:
 ## Governance rules reaffirmed
 
 - Only the active Chairperson can manage leadership assignments.
-- All five roles can approve membership applications, subject to the established application approval rules.
+- Only an active Chairperson or active Vice Chairperson can independently view, approve or reject membership applications.
+- Either authorized office-holder can review an application without the other's countersignature.
 - Leadership positions remain fixed; office holders can change.
 - Previous appointments must remain available as historical records.
 - Ordinary members do not need appointment records.
@@ -1375,21 +1375,54 @@ Result:
 ## Current implementation status
 
 Completed:
+
 - Leadership appointment database migration.
 - LeadershipAppointment model.
 - LeadershipAppointmentService.
 - Automatic appointment closure on suspension and exit.
-- Tests for all three components.
+- Leadership appointment tests.
+- Rails cookie-based session authentication, including API session creation and deletion.
+- Membership application submission API.
+- Membership activation API with token digest storage and 24-hour expiry.
+- Membership application reviewer fields: `reviewed_by_id` and `reviewed_at`.
+- Centralized membership application review authorization in `Member#can_review_membership_applications?`.
+- MembershipApplication approval and rejection methods.
+- MembershipApplicationReviewService.
+- Authenticated membership application review listing and decision endpoints.
+- Controller integration tests for authorized and unauthorized reviewers, approval, rejection and error cases.
 
-Not yet implemented:
+### Latest membership application test results
+
+| Test area | Runs | Assertions | Failures |
+|---|---:|---:|---:|
+| Review controller | 16 | 43 | 0 |
+| Review service | 13 | 41 | 0 |
+| Membership application model | 17 | 38 | 0 |
+| Application submission controller | 6 | 25 | 0 |
+| Activation controller | 5 | 17 | 0 |
+| **Total** | **57** | **164** | **0** |
+
+The broader test suite last reported:
+
+- 180 runs
+- 531 assertions
+- 5 failures
+- 0 errors
+
+All five failures were in PasswordsControllerTest and involved password-reset page text. Do not describe the full suite as passing.
+
+## Remaining work
+
 - Leadership API endpoints.
-- API-level authentication and authorization integration.
 - Leadership appointment history endpoint.
 - React leadership management interface.
+- React/Vite frontend migration and API integration.
+- Review and resolve the five known password-controller test failures.
+- Review security requirements for cookie-based authentication, CSRF and CORS before frontend integration.
 
 ## Exact next task
 
-Build the leadership management API, beginning with an inspection of the existing API controllers and authentication conventions.
+Build the leadership management API.
 
 Planned endpoints:
 
@@ -1399,8 +1432,4 @@ Planned endpoints:
 
 The backend must enforce Chairperson-only appointment management.
 
-Membership application approval remains available to all active members.
-
-Frontend direction: React + Rails API + PostgreSQL. Continue teaching HTML, CSS and JavaScript fundamentals alongside React development.
-
-Do not assume API authentication integration is complete. Investigate the existing cookie-based session implementation before choosing the integration approach.
+Continue working in small steps, inspecting existing code before making changes. Explain the implementation so the developer continues learning.

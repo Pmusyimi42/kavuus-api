@@ -5,9 +5,9 @@ class Member < ApplicationRecord
   has_many :leadership_appointments, dependent: :restrict_with_error
 
 
-  has_many :approved_applications,
+  has_many :reviewed_applications,
            class_name: "MembershipApplication",
-           foreign_key: "approved_by_id",
+           foreign_key: "reviewed_by_id",
            dependent: :nullify
 
   has_many :payments, dependent: :restrict_with_error
@@ -56,6 +56,15 @@ class Member < ApplicationRecord
               .sum(:amount)
 
     credits - debits
+  end
+
+  def can_review_membership_applications?
+    return false unless status == "active"
+
+    leadership_appointments.where(
+      position: %w[chairperson vice_chairperson],
+      end_date: nil
+    ).exists?
   end
 
   private

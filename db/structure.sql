@@ -183,8 +183,8 @@ CREATE TABLE public.membership_applications (
     phone_number character varying NOT NULL,
     email_address character varying NOT NULL,
     status character varying DEFAULT 'pending'::character varying NOT NULL,
-    approved_by_id bigint,
-    approved_at timestamp(6) without time zone,
+    reviewed_by_id bigint,
+    reviewed_at timestamp(6) without time zone,
     activated_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
@@ -743,17 +743,17 @@ CREATE UNIQUE INDEX index_membership_applications_on_activation_token_digest ON 
 
 
 --
--- Name: index_membership_applications_on_approved_by_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_membership_applications_on_approved_by_id ON public.membership_applications USING btree (approved_by_id);
-
-
---
 -- Name: index_membership_applications_on_email_address; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_membership_applications_on_email_address ON public.membership_applications USING btree (email_address);
+
+
+--
+-- Name: index_membership_applications_on_reviewed_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_membership_applications_on_reviewed_by_id ON public.membership_applications USING btree (reviewed_by_id);
 
 
 --
@@ -882,7 +882,7 @@ ALTER TABLE ONLY public.member_credit_transactions
 --
 
 ALTER TABLE ONLY public.membership_applications
-    ADD CONSTRAINT fk_rails_23ea543742 FOREIGN KEY (approved_by_id) REFERENCES public.members(id);
+    ADD CONSTRAINT fk_rails_23ea543742 FOREIGN KEY (reviewed_by_id) REFERENCES public.members(id);
 
 
 --
@@ -1020,6 +1020,7 @@ ALTER TABLE ONLY public.payment_allocations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207133054'),
 ('20261207065500'),
 ('20261204110749'),
 ('20261204103045'),

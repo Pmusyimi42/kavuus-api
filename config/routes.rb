@@ -15,8 +15,15 @@ Rails.application.routes.draw do
 
     post "membership_applications/:id/review",
         to: "membership_application_reviews#create"
-  end
 
+    get "leadership", to: "leadership#index"
+
+    post "leadership/appointments",
+        to: "leadership_appointments#create"
+
+    get "leadership/appointments/history",
+        to: "leadership_appointments#history"
+  end
   root to: "rails/health#show"
   get "up" => "rails/health#show", as: :rails_health_check
 end

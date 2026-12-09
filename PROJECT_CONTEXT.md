@@ -1081,29 +1081,36 @@ All five failures occurred in `PasswordsControllerTest`. They involve expected p
 
 - Repository: `Pmusyimi42/kavuus-api`
 - Branch: `feature/chairman-application-approval`
-- Commit: `ead8469`
-- Commit message: `Build payment distributions and member credit allocation`
-- Files committed: 26
+- Latest confirmed commit: `4a83580`
+- Commit message: `Implement membership application review workflow`
 - Push to `origin/feature/chairman-application-approval`: successful.
 - No pull request created.
-- Working-tree cleanliness still needs verification.
+- Leadership Management API implementation is currently uncommitted.
+- `PROJECT_CONTEXT.md` is also being updated for this milestone.
 
-### Remaining work
+### Completed milestone: Leadership Management API
 
-- Map the existing API routes and controllers.
-- Identify API endpoints versus generated HTML/browser controllers.
-- Review authentication and authorization routes.
-- Implement and test Chairman-only membership application approval.
-- Continue with the remaining financial API endpoints.
-- Integrate the frontend with the API using vanilla JavaScript.
+Implemented and tested:
 
-### Exact next task
+- `GET /api/leadership` — view current leadership.
+- `POST /api/leadership/appointments` — appoint or replace an office holder.
+- `GET /api/leadership/appointments/history` — view current and former office holders.
 
-Run:
+The API enforces active Chairperson-only appointment management.
 
-`bin/rails routes`
+Other safeguards:
+- Only active members can receive appointments.
+- A member cannot hold multiple active leadership positions.
+- Replacing an office holder preserves the previous appointment as history.
+- Former Chairpersons cannot appoint leaders.
+- Invalid positions and nonexistent members are rejected.
 
-Inspect `config/routes.rb` and the corresponding controllers. Establish an accurate API endpoint inventory before implementing more features.
+Focused leadership test results:
+- 34 runs
+- 85 assertions
+- 0 failures
+- 0 errors
+- 0 skips
 
 
 # Kavuus Governance and Authorization
@@ -1411,25 +1418,36 @@ The broader test suite last reported:
 
 All five failures were in PasswordsControllerTest and involved password-reset page text. Do not describe the full suite as passing.
 
+
 ## Remaining work
 
-- Leadership API endpoints.
-- Leadership appointment history endpoint.
-- React leadership management interface.
-- React/Vite frontend migration and API integration.
-- Review and resolve the five known password-controller test failures.
+- Complete the API endpoint inventory and distinguish API endpoints from generated HTML/browser routes.
+- Review authentication and authorization across existing API endpoints.
+- Implement remaining governance permissions for Treasurer and Secretary.
+- Continue with the remaining financial API endpoints and payment verification authorization.
+- Build the React leadership management interface.
+- Continue React/Vite frontend migration and API integration.
 - Review security requirements for cookie-based authentication, CSRF and CORS before frontend integration.
+- Investigate and resolve the five known password-controller test failures.
+
 
 ## Exact next task
 
-Build the leadership management API.
+Complete the API endpoint inventory.
 
-Planned endpoints:
+Run:
 
-- `GET /api/leadership` — view current leadership.
-- `POST /api/leadership/appointments` — appoint or replace an office holder.
-- `GET /api/leadership/appointments/history` — view appointment history.
+`bin/rails routes`
 
-The backend must enforce Chairperson-only appointment management.
+Inspect `config/routes.rb` and the corresponding controllers.
+
+Classify the routes into:
+- API endpoints.
+- Generated HTML/browser routes.
+- Authentication and session routes.
+
+Identify which endpoints already enforce authentication and authorization, and document any gaps.
+
+Do not implement new features until the inventory is understood.
 
 Continue working in small steps, inspecting existing code before making changes. Explain the implementation so the developer continues learning.

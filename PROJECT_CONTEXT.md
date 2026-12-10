@@ -625,6 +625,69 @@ has_many :member_credit_transactions,
 Do not jump directly to writing the full allocation service before the credit ledger rules are properly modeled and tested.
 
 ---
+### Security audit and remediation checklist
+
+
+**Audit status:** Initial security audit completed on 10 December 2026. The agreed API login eligibility rules have been implemented and tested: pending members and users without a Member record cannot log in, while suspended and exited members can. Other security findings and remediation items remain subject to review and implementation.
+
+
+#### A. Agreed authentication and membership-access policy
+
+The following access policy has been explicitly approved:
+
+| Member/account status | Login | Permitted access |
+|---|---|---|
+| Active | Yes | Own account and authorized group operations according to role |
+| Suspended | Yes | Own account and historical financial information only |
+| Exited | Yes | Own account and historical financial information only |
+| Pending | No | No access until activation |
+| User without a Member record | No | No access under the membership-only account policy |
+
+Important implementation principle:
+
+- Keep authentication separate from authorization.
+- Do not impose a blanket active-member restriction in `Api::BaseController`, because suspended and exited members must retain access to their own historical information.
+- Enforce membership status and role permissions at the relevant operation or endpoint.
+- Target: Apply the same login eligibility rules to browser and API login. API login has been implemented and tested; browser login parity has not yet been verified.
+
+#### B. Agreed session-security policy
+
+- A session expires after **30 days of inactivity**.
+- Every successful authenticated request refreshes the inactivity expiry.
+- Expired sessions must no longer authenticate requests.
+- Logout immediately invalidates the server-side session.
+- A user whose session expires must log in again.
+- The database session expiry must be authoritative; cookie expiry must be consistent with the policy.
+- Session expiry and refresh behavior must be tested using controlled time rather than waiting in real time.
+
+#### C. Audit findings and remediation checklist
+
+**Priority 1 — Authentication and authorization**
+
+- [x] Enforce the approved membership eligibility policy in API login.
+- [x] Enforce the same policy in browser login.
+- [x] Add tests for active, suspended, exited, pending and user-without-member login attempts.
+- [ ] Protect leadership current-office and appointment-history read endpoints so only active members can view them.
+- [ ] Preserve the existing rule that only an active Chairperson can appoint leaders.
+- [ ] Test that suspended, exited and unaffiliated users cannot access group-level leadership information.
+- [ ] Review every future protected API endpoint for operation-specific authorization.
+
+**Priority 2 — Session lifecycle**
+
+- [ ] Add a database expiry field to sessions.
+- [ ] Set a 30-day inactivity expiry when a session is created.
+- [ ] Refresh expiry after each successful authenticated request.
+- [ ] Reject and invalidate expired sessions.
+- [ ] Ensure logout safely invalidates the current session.
+- [ ] Update session test helpers and add expiry, refresh and logout regression tests.
+
+**Priority 3 — CSRF and cookie security**
+
+- [ ] Implement and test CSRF protection for cookie-authenticated, state-changing API requests.
+- [ ] Confirm the strategy works with the planned React frontend and Rails API deployment topology.
+- [ ] Review SameSite behavior and explicitly configure secure cookie attributes for production.
+- [ ] Confirm that cookie-authenticated requests cannot be performed
+
 
 ## 10. Git and milestone workflow
 

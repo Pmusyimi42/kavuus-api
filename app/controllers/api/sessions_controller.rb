@@ -19,6 +19,12 @@ class Api::SessionsController < Api::BaseController
       }, status: :unauthorized
     end
 
+    if user.member.nil? || user.member.status == "pending"
+      return render json: {
+        error: "Invalid email or password"
+      }, status: :unauthorized
+    end
+
     start_new_session_for(user)
 
     render json: {

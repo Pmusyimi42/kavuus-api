@@ -23,6 +23,76 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert cookies[:session_id]
   end
 
+  test "allows suspended members to log in" do
+    user = users(:one)
+    user.member.update!(status: "suspended")
+
+    post "/api/session",
+      params: {
+        email_address: user.email_address,
+        password: "password"
+      },
+      as: :json
+
+    assert_response :success
+    assert cookies[:session_id]
+  end
+
+  test "allows exited members to log in" do
+    user = users(:one)
+    user.member.update!(status: "exited")
+
+    post "/api/session",
+      params: {
+        email_address: user.email_address,
+        password: "password"
+      },
+      as: :json
+
+    assert_response :success
+    assert cookies[:session_id]
+  end
+
+  test "rejects pending members from logging in" do
+    user = users(:one)
+    user.member.update!(status: "pending")
+
+    post "/api/session",
+      params: {
+        email_address: user.email_address,
+        password: "password"
+      },
+      as: :json
+
+    assert_response :unauthorized
+    assert_equal(
+      "Invalid email or password",
+      JSON.parse(response.body)["error"]
+    )
+    assert_nil cookies[:session_id]
+    assert_empty user.sessions
+  end
+
+  test "rejects users without a member record from logging in" do
+    user = users(:one)
+    user.member.destroy!
+
+    post "/api/session",
+      params: {
+        email_address: user.email_address,
+        password: "password"
+      },
+      as: :json
+
+    assert_response :unauthorized
+    assert_equal(
+      "Invalid email or password",
+      JSON.parse(response.body)["error"]
+    )
+    assert_nil cookies[:session_id]
+    assert_empty user.sessions
+  end
+
   test "rejects invalid credentials" do
     post "/api/session",
       params: {

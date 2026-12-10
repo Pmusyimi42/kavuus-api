@@ -156,12 +156,16 @@ class LeadershipAppointmentTest < ActiveSupport::TestCase
   private
 
   def create_member(user: users(:one), status: "active")
-    Member.create!(
+    member = user.member || Member.create!(
       user: user,
       full_name: "Test Member",
       phone_number: "0712345678",
       date_joined: Date.current,
       status: status
     )
+
+    member.update!(status: status) unless member.status == status
+
+    member
   end
 end

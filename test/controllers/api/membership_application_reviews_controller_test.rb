@@ -1,6 +1,14 @@
 require "test_helper"
 
 class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    get "/api/csrf"
+
+    @csrf_headers = {
+      "Origin" => "http://localhost:5173",
+      "X-CSRF-Token" => JSON.parse(response.body).fetch("csrf_token")
+    }
+  end
   test "rejects listing applications without authentication" do
     get "/api/membership_applications", as: :json
 
@@ -108,6 +116,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "approved" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :success
@@ -129,6 +138,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "rejected" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :success
@@ -150,6 +160,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "pending" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :unprocessable_entity
@@ -170,6 +181,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "approved" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :forbidden
@@ -188,6 +200,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/999999/review",
         params: { decision: "approved" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :not_found
@@ -207,6 +220,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "rejected" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :unprocessable_entity
@@ -237,6 +251,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "approved" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :success
@@ -258,6 +273,7 @@ class Api::MembershipApplicationReviewsControllerTest < ActionDispatch::Integrat
 
     post "/api/membership_applications/#{application.id}/review",
         params: { decision: "rejected" },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :success

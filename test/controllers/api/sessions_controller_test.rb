@@ -4,23 +4,46 @@ require "test_helper"
 class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
   setup do
     Rails.cache.clear
+
+    get "/api/csrf"
+
+    @csrf_headers = {
+      "Origin" => "http://localhost:5173",
+      "X-CSRF-Token" => JSON.parse(response.body).fetch("csrf_token")
+    }
   end
   test "logs in with valid credentials" do
     user = users(:one)
 
-    post "/api/session",
-      params: {
-        email_address: user.email_address,
-        password: "password"
-      },
-      as: :json
+  post "/api/session",
+    params: {
+      email_address: user.email_address,
+      password: "password"
+    },
+    headers: @csrf_headers,
+    as: :json
 
     assert_response :success
 
     response_data = JSON.parse(response.body)
+    token = cookies[:session_id]
+    session = user.sessions.order(created_at: :desc).first
 
     assert_equal user.id, response_data["user"]["id"]
-    assert cookies[:session_id]
+    assert token.present?
+
+    # The database stores only the token digest.
+    assert_equal Session.digest_token(token), session.token_digest
+    assert_not_equal token, session.token_digest
+
+    # The cookie has the required security attributes.
+    set_cookie = Array(response.headers["Set-Cookie"]).join("; ")
+    assert_match(/httponly/i, set_cookie)
+    assert_match(/samesite=lax/i, set_cookie)
+    assert_match(/expires=/i, set_cookie)
+
+    # The database session expires in approximately 30 days.
+    assert_in_delta 30.days.from_now.to_i, session.expires_at.to_i, 5
   end
 
   test "allows suspended members to log in" do
@@ -32,6 +55,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: user.email_address,
         password: "password"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :success
@@ -47,6 +71,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: user.email_address,
         password: "password"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :success
@@ -62,6 +87,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: user.email_address,
         password: "password"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :unauthorized
@@ -82,6 +108,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: user.email_address,
         password: "password"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :unauthorized
@@ -99,6 +126,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: "one@example.com",
         password: "wrong"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :unauthorized
@@ -111,6 +139,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: "unknown@example.com",
         password: "password"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :unauthorized
@@ -123,7 +152,9 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
 
     session_id = Current.session.id
 
-    delete "/api/session", as: :json
+    delete "/api/session",
+      headers: @csrf_headers,
+      as: :json
 
     assert_response :success
 
@@ -135,7 +166,9 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "rejects logout without authentication" do
-    delete "/api/session", as: :json
+    delete "/api/session",
+      headers: @csrf_headers,
+      as: :json
 
     assert_response :unauthorized
   end
@@ -147,6 +180,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
           email_address: "wrong@example.com",
           password: "wrongpassword"
         },
+        headers: @csrf_headers,
         as: :json
 
       assert_response :unauthorized
@@ -157,6 +191,7 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
         email_address: "wrong@example.com",
         password: "wrongpassword"
       },
+      headers: @csrf_headers,
       as: :json
 
     assert_response :too_many_requests

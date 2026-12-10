@@ -18,6 +18,12 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
 
     @application = create_approved_application
     @token = @application.generate_activation_token!
+    get "/api/csrf"
+
+    @csrf_headers = {
+      "Origin" => "http://localhost:5173",
+      "X-CSRF-Token" => JSON.parse(response.body).fetch("csrf_token")
+    }
   end
 
   test "successfully activates an approved application" do
@@ -27,6 +33,7 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
            password: "SecurePassword123!",
            password_confirmation: "SecurePassword123!"
          },
+         headers: @csrf_headers,
          as: :json
 
     assert_response :created
@@ -47,6 +54,7 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
            password: "SecurePassword123!",
            password_confirmation: "SecurePassword123!"
          },
+         headers: @csrf_headers,
          as: :json
 
     assert_response :unprocessable_entity
@@ -61,6 +69,7 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
            password: "SecurePassword123!",
            password_confirmation: "SecurePassword123!"
          },
+         headers: @csrf_headers,
          as: :json
 
     assert_response :unprocessable_entity
@@ -75,6 +84,7 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
            password: "SecurePassword123!",
            password_confirmation: "DifferentPassword123!"
          },
+         headers: @csrf_headers,
          as: :json
 
     assert_response :unprocessable_entity
@@ -92,12 +102,14 @@ class Api::MembershipActivationsControllerTest < ActionDispatch::IntegrationTest
 
     post api_membership_activations_path,
          params: activation_params,
+         headers: @csrf_headers,
          as: :json
 
     assert_response :created
 
     post api_membership_activations_path,
          params: activation_params,
+         headers: @csrf_headers,
          as: :json
 
     assert_response :unprocessable_entity

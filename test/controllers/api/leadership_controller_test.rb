@@ -2,6 +2,14 @@
 require "test_helper"
 
 class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    get "/api/csrf"
+
+    @csrf_headers = {
+      "Origin" => "http://localhost:5173",
+      "X-CSRF-Token" => JSON.parse(response.body).fetch("csrf_token")
+    }
+  end
   test "rejects viewing leadership without authentication" do
     get "/api/leadership", as: :json
 
@@ -16,6 +24,65 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
     get "/api/leadership", as: :json
 
     assert_response :success
+  end
+
+
+  test "forbids suspended members from viewing leadership information" do
+    member = create_member
+    member.update!(status: "suspended")
+    sign_in_as(member.user)
+
+    get "/api/leadership", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+
+    get "/api/leadership/appointments/history", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+  end
+
+  test "forbids exited members from viewing leadership information" do
+    member = create_member
+    member.update!(status: "exited")
+    sign_in_as(member.user)
+
+    get "/api/leadership", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+
+    get "/api/leadership/appointments/history", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+  end
+
+  test "forbids pending members from viewing leadership information" do
+    member = create_member
+    member.update!(status: "pending")
+    sign_in_as(member.user)
+
+    get "/api/leadership", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+
+    get "/api/leadership/appointments/history", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+  end
+
+  test "forbids users without a member record from viewing leadership information" do
+    user = User.create!(
+      email_address: "no-leadership-member@example.com",
+      password: "password123"
+    )
+    sign_in_as(user)
+
+    get "/api/leadership", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
+
+    get "/api/leadership/appointments/history", as: :json
+    assert_response :forbidden
+    assert_equal "Active membership is required", JSON.parse(response.body)["error"]
   end
 
 
@@ -63,6 +130,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: 1,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :unauthorized
@@ -79,6 +147,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :forbidden
@@ -97,6 +166,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :created
@@ -132,6 +202,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: incoming_treasurer.id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :created
@@ -162,6 +233,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :forbidden
@@ -187,6 +259,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :unprocessable_entity
@@ -212,6 +285,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "secretary"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :unprocessable_entity
@@ -235,6 +309,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "ordinary_member"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :unprocessable_entity
@@ -258,6 +333,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: nonexistent_member_id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :not_found
@@ -328,6 +404,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: proposed_appointee.id,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :forbidden
@@ -352,6 +429,7 @@ class Api::LeadershipControllerTest < ActionDispatch::IntegrationTest
           member_id: 1,
           position: "treasurer"
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :forbidden

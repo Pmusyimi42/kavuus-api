@@ -50,25 +50,4 @@ class Api::LeadershipAppointmentsController < Api::BaseController
       error: error.record.errors.full_messages
     }, status: :unprocessable_entity
   end
-
-  def history
-    appointments = LeadershipAppointment
-                    .includes(:member)
-                    .order(start_date: :desc, id: :desc)
-
-    render json: {
-      appointments: appointments.map do |appointment|
-        {
-          id: appointment.id,
-          position: appointment.position,
-          start_date: appointment.start_date,
-          end_date: appointment.end_date,
-          member: {
-            full_name: appointment.member.full_name,
-            membership_number: appointment.member.membership_number
-          }
-        }
-      end
-    }
-  end
 end

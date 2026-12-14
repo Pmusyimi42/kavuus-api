@@ -21,6 +21,8 @@ Rails.application.routes.draw do
         to: "leadership#history"
 
     get "contributions", to: "contributions#index"
+
+    get "fines", to: "fines#index"
   end
 
   root to: "rails/health#show"

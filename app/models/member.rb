@@ -2,6 +2,7 @@
 class Member < ApplicationRecord
   belongs_to :user
   has_many :monthly_contributions, dependent: :restrict_with_error
+  has_many :fines, dependent: :restrict_with_error
   has_many :leadership_appointments, dependent: :restrict_with_error
 
 

@@ -19,6 +19,8 @@ Rails.application.routes.draw do
 
     get "leadership/appointments/history",
         to: "leadership#history"
+
+    get "contributions", to: "contributions#index"
   end
 
   root to: "rails/health#show"

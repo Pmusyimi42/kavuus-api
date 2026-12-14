@@ -23,6 +23,8 @@ Rails.application.routes.draw do
     get "contributions", to: "contributions#index"
 
     get "fines", to: "fines#index"
+
+    get "payments", to: "payments#index"
   end
 
   root to: "rails/health#show"

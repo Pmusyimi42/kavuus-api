@@ -1585,3 +1585,78 @@ Identify which endpoints already enforce authentication and authorization, and d
 Do not implement new features until the inventory is understood.
 
 Continue working in small steps, inspecting existing code before making changes. Explain the implementation so the developer continues learning.
+## Dispatch System Implementation Progress
+
+### Completed: Cycle Model
+
+Implementation date: 16 December 2026.
+
+- Created the `Cycle` model.
+- Created and successfully executed the `create_cycles` migration.
+- Added the `cycles` table to the development database.
+- Updated `db/structure.sql`, which is the authoritative database schema.
+- Cycle numbering starts at 1 and must be positive and unique.
+- Cycle dates are calculated from the original 6 May 2026 dispatch anchor.
+- Each cycle covers four calendar months.
+- The contribution period ends one day before the scheduled dispatch.
+- PostgreSQL check constraints enforce the official cycle calendar.
+- Unique indexes prevent duplicate cycle numbers and dispatch dates.
+- Cycle model validations enforce the official schedule.
+
+### Cycle Generation Service
+
+- Implemented `CycleGenerationService` in `app/services/cycle_generation_service.rb`.
+- The service automatically generates the next cycle based on the latest existing cycle number.
+- The first generated cycle is cycle 1, anchored to the official dispatch date of 6 May 2026.
+- Subsequent cycles follow the four-calendar-month schedule.
+- Contribution start and end dates are calculated automatically.
+- PostgreSQL transaction-level advisory locking (`pg_advisory_xact_lock`) serializes concurrent cycle-generation requests.
+- Database unique indexes on cycle number and dispatch date provide additional integrity protection.
+- Added service tests in `test/services/cycle_generation_service_test.rb`.
+- Added concurrency tests in `test/services/cycle_generation_concurrency_test.rb`, using separate database connections.
+- Verified that two simultaneous service calls create successive cycles without duplicate cycle numbers or dispatch dates.
+
+**Latest test result after cycle generation implementation:**
+- 241 tests
+- 720 assertions
+- 0 failures
+- 0 errors
+- 0 skips
+
+### Testing Results
+
+Cycle-specific tests:
+- 10 tests
+- 29 assertions
+- 0 failures
+- 0 errors
+
+Full application regression tests:
+- 236 tests
+- 701 assertions
+- 0 failures
+- 0 errors
+- 0 skips
+
+### Git Status
+
+- Branch: `feature/chairman-application-approval`
+- Latest commit: `77f9788`
+- Commit message: `Implement cycle model and database constraints`
+- The commit is locally committed but has not yet been confirmed pushed to GitHub.
+
+### Next Development Tasks
+
+1. Integrate cycle generation into the appropriate application workflow.
+2. Implement RotationSchedule.
+3. Implement RotationEntry.
+4. Implement Dispatch.
+5. Implement GroupFundTransaction.
+6. Reconcile the two historical dispatches against actual financial records.
+7. Build integration tests for the complete dispatch and group-fund workflow.
+
+### Outstanding Business Decisions
+
+- The policy for a member exiting after receiving a dispatch but before completion of the first rotation round remains unresolved.
+- Historical recipients, actual payment dates and closing reserves must be reconciled before importing the first two dispatches.
+- The third dispatch is scheduled for 6 January 2027.

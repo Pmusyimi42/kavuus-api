@@ -124,10 +124,81 @@ This section records rules agreed during product design. A rule being documented
 ### Group contribution and dispatch rules
 
 - Monthly contribution: **KSh 2,000 per member**.
-- Dispatch/advance: **KSh 80,000 per member every four months**, following a rotation.
-- Dispatch is an advance/repayment obligation, not a gift.
-- Existing group leadership roles discussed: Chairperson, Vice Chairperson, Treasurer and Secretary.
-- The group originally had 11 members, but public wording should allow membership to grow.
+- Every member contributes KSh 2,000 monthly, whether or not they have received a dispatch.
+- Dispatch amount: **KSh 80,000**.
+- One member receives a dispatch in each four-month cycle.
+- The first contribution cycle ran from 6 January 2026 to 5 May 2026, followed by the first dispatch on 6 May 2026.
+- Each subsequent contribution cycle runs for four calendar months.
+- Cycle 2 runs from 6 May 2026 to 5 September 2026, followed by dispatch on 6 September 2026.
+- Cycle 3 runs from 6 September 2026 to 5 January 2027, followed by dispatch on 6 January 2027.
+- Subsequent cycles follow the same four-month schedule.
+- Each cycle ends on the day before the next dispatch date.
+- Cycle dates are calculated from the original 6 May 2026 dispatch anchor to avoid date drift.
+- Kavuus automatically generates four-month cycles.
+- Cycle generation does not require Chairperson approval.
+- The Chairperson manages rotation schedules independently of cycle creation.
+- Cycle generation must be idempotent to prevent duplicate cycles.
+- A dispatch is a scheduled payout from shared group funds, not an individual loan.
+- Receiving a dispatch does not create a separate individual repayment balance.
+- Every member continues making ordinary monthly contributions after receiving a dispatch.
+- Individual contributions remain recorded against their respective members.
+- Verified contributions replenish the shared group fund.
+- Unspent funds remain in the group reserve and carry forward into subsequent cycles.
+- The group reserve is separate from individual member credit.
+- The group fund ledger records contribution inflows, dispatch outflows and reserve balances.
+- Dispatch records identify the recipient, amount, date and cycle.
+- Each member may receive a maximum of one dispatch per cycle.
+- The first rotation round must be completed before anyone receives a second dispatch.
+- The initial rotation follows the order already established by the group.
+- The active Chairperson establishes the rotation order for future rounds.
+- Rotation schedules record their creator and creation date.
+- Historical rotation schedules and completed dispatch records must be preserved.
+- Dispatch-related late fines and their assessment rules remain to be finalized.
+- Members joining after a rotation schedule has been established become eligible for inclusion in the next rotation round, not the current one.
+- Fine collections must be accounted for separately from ordinary monthly contributions.
+- Fine collections are not automatically included in funds available for dispatches.
+- Any future use of fine collections to finance dispatches requires an explicit group policy decision.
+- The opening group fund balance at the beginning of the first contribution cycle on 6 January 2026 was KSh 0.
+- The first KSh 80,000 dispatch was issued on 6 May 2026.
+- Historical contribution collections must be reconciled against actual verified financial records, not assumed contribution totals.
+- Applying member credit to a contribution is an internal transfer into the shared fund, not a new cash receipt.
+- As of 16 December 2026, two dispatches have been completed.
+- The third dispatch is scheduled for 6 January 2027.
+- Cycle 1 covered January–April 2026 contributions.
+- Cycle 2 covered May–August 2026 contributions.
+- Cycle 3 covers September–December 2026 contributions.
+- Completed dispatches must be recorded separately from future scheduled dispatches.
+- The RotationEntry identifies the member scheduled to receive a dispatch in a cycle.
+- The Dispatch record identifies the member who actually received the funds, the amount paid, the actual payment date and the official who recorded it.
+- The Cycle does not directly store a recipient; its scheduled recipient is determined by the published rotation schedule.
+- Every published RotationEntry must be assigned to a specific Cycle.
+- A cycle can have only one scheduled recipient across published rotation schedules.
+- Publishing a rotation schedule locks its member order and cycle assignments.
+
+**Open business rule:**
+- The policy for a member exiting after receiving a dispatch but before the first rotation round is complete must be agreed before implementation.
+
+
+### Group Fund Ledger
+
+- The shared dispatch fund has a separate, auditable financial ledger.
+- Verified payment allocations to monthly contributions increase the group fund.
+- Member credit applied to monthly contributions transfers value into the group fund without creating a second cash receipt.
+- Fine collections are excluded from the dispatch fund.
+- Individual member credit remains separate until applied to a contribution.
+- Actual dispatch payments reduce the group fund.
+- Unspent funds remain in the group reserve and carry forward.
+- The available fund is calculated from ledger transactions, not a manually editable balance.
+- Every ledger entry must reference its originating financial record where applicable.
+- Contribution inflows reference their PaymentAllocation.
+- Credit transfers reference their MemberCreditTransaction.
+- Dispatch outflows reference their Dispatch.
+- Historical transactions cannot be edited or deleted.
+- Corrections must use documented reversing or adjustment entries.
+- Duplicate source transactions must not create duplicate ledger entries.
+- Ledger entries must be created within the same database transaction as their originating financial operation.
+- The opening group fund balance on 6 January 2026 was KSh 0. A zero-value ledger transaction is not required to represent this opening balance.
+- Historical contribution collections and dispatches must be reconciled against actual financial records before importing them.
 
 ### Payment recording and verification
 

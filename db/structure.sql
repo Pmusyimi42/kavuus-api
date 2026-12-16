@@ -27,6 +27,44 @@ CREATE TABLE public.ar_internal_metadata (
 
 
 --
+-- Name: cycles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cycles (
+    id bigint NOT NULL,
+    cycle_number integer NOT NULL,
+    contribution_starts_on date NOT NULL,
+    contribution_ends_on date NOT NULL,
+    dispatch_due_on date NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT cycles_dispatch_matches_anchor CHECK ((dispatch_due_on = (('2026-05-06'::date + (((cycle_number - 1))::double precision * '4 mons'::interval)))::date)),
+    CONSTRAINT cycles_end_before_dispatch CHECK ((contribution_ends_on = (dispatch_due_on - 1))),
+    CONSTRAINT cycles_number_positive CHECK ((cycle_number > 0)),
+    CONSTRAINT cycles_start_matches_dispatch CHECK ((contribution_starts_on = ((dispatch_due_on - '4 mons'::interval))::date))
+);
+
+
+--
+-- Name: cycles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.cycles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: cycles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.cycles_id_seq OWNED BY public.cycles.id;
+
+
+--
 -- Name: fines; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -445,6 +483,13 @@ ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
 
 
 --
+-- Name: cycles id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cycles ALTER COLUMN id SET DEFAULT nextval('public.cycles_id_seq'::regclass);
+
+
+--
 -- Name: fines id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -527,6 +572,14 @@ ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_
 
 ALTER TABLE ONLY public.ar_internal_metadata
     ADD CONSTRAINT ar_internal_metadata_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: cycles cycles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cycles
+    ADD CONSTRAINT cycles_pkey PRIMARY KEY (id);
 
 
 --
@@ -658,6 +711,20 @@ CREATE UNIQUE INDEX index_active_appointment_per_position ON public.leadership_a
 --
 
 CREATE UNIQUE INDEX index_active_membership_applications_on_email ON public.membership_applications USING btree (email_address) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying])::text[]));
+
+
+--
+-- Name: index_cycles_on_cycle_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_cycles_on_cycle_number ON public.cycles USING btree (cycle_number);
+
+
+--
+-- Name: index_cycles_on_dispatch_due_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_cycles_on_dispatch_due_on ON public.cycles USING btree (dispatch_due_on);
 
 
 --
@@ -1029,6 +1096,7 @@ ALTER TABLE ONLY public.payment_allocations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216061522'),
 ('20261210083905'),
 ('20261207133054'),
 ('20261207065500'),

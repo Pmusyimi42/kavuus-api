@@ -22,3 +22,10 @@ Things you may want to cover:
 * Deployment instructions
 
 * ...
+## Licence
+
+Kavuus Group is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+
+Copyright © 2026 Patrick Kisyula.
+
+See the [LICENSE](LICENSE) file for the full licence terms.

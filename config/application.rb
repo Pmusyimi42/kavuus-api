@@ -31,6 +31,14 @@ module KavuusApi
 
     config.active_record.schema_format = :sql
     config.middleware.use ActionDispatch::Cookies
-    config.middleware.use ActionDispatch::Session::CookieStore
+
+    config.session_store :cookie_store,
+      key: "_kavuus_api_session",
+      httponly: true,
+      same_site: :lax,
+      secure: Rails.env.production?
+
+    config.middleware.use ActionDispatch::Session::CookieStore,
+      config.session_options
   end
 end

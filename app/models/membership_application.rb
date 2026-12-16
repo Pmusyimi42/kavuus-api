@@ -5,14 +5,14 @@ class MembershipApplication < ApplicationRecord
 
   normalizes :email_address, with: ->(email) { email.strip.downcase }
 
-  belongs_to :approver,
+  belongs_to :reviewer,
              class_name: "Member",
-             foreign_key: "approved_by_id",
+             foreign_key: "reviewed_by_id",
              optional: true
 
   belongs_to :activated_user,
-           class_name: "User",
-           optional: true
+             class_name: "User",
+             optional: true
 
   validates :full_name, presence: true
   validates :phone_number, presence: true
@@ -23,7 +23,7 @@ class MembershipApplication < ApplicationRecord
             }
   validates :status, inclusion: { in: STATUSES }
 
-  validate :approval_requires_approver
+  validate :review_requires_reviewer
   validate :activation_requires_approval
   validate :activated_application_cannot_change_status
 
@@ -62,6 +62,14 @@ class MembershipApplication < ApplicationRecord
       activation_token_digest,
       submitted_digest
     )
+  end
+
+  def approve!(reviewer:)
+    review!(decision: "approved", reviewer: reviewer)
+  end
+
+  def reject!(reviewer:)
+    review!(decision: "rejected", reviewer: reviewer)
   end
 
   def activate_account!(raw_token:, password:, password_confirmation:)
@@ -107,9 +115,24 @@ class MembershipApplication < ApplicationRecord
 
   private
 
-  def approval_requires_approver
-    if status == "approved" && approver.nil?
-      errors.add(:approver, "must be present when approving an application")
+  def review!(decision:, reviewer:)
+    with_lock do
+      unless status == "pending"
+        errors.add(:status, "has already been reviewed")
+        raise ActiveRecord::RecordInvalid.new(self)
+      end
+
+      update!(
+        status: decision,
+        reviewer: reviewer,
+        reviewed_at: Time.current
+      )
+    end
+  end
+
+  def review_requires_reviewer
+    if %w[approved rejected].include?(status) && reviewer.nil?
+      errors.add(:reviewer, "must be present when reviewing an application")
     end
   end
 

@@ -1,0 +1,11 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  member: one
+  contribution_month: 2026-12-03
+  amount_due: 9.99
+
+two:
+  member: two
+  contribution_month: 2026-12-03
+  amount_due: 9.99

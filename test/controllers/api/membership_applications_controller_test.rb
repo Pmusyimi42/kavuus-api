@@ -1,6 +1,14 @@
 require "test_helper"
 
 class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTest
+    setup do
+    get "/api/csrf"
+
+    @csrf_headers = {
+      "Origin" => "http://localhost:5173",
+      "X-CSRF-Token" => JSON.parse(response.body).fetch("csrf_token")
+    }
+  end
   test "creates a membership application successfully" do
     assert_difference("MembershipApplication.count", 1) do
       post api_membership_applications_path,
@@ -11,6 +19,7 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
                email_address: "john@example.com"
              }
            },
+           headers: @csrf_headers,
            as: :json
     end
 
@@ -32,6 +41,7 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
               email_address: "jane@example.com"
             }
           },
+          headers: @csrf_headers,
           as: :json
     end
 
@@ -58,6 +68,7 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
               email_address: "duplicate@example.com"
             }
           },
+          headers: @csrf_headers,
           as: :json
     end
 
@@ -76,6 +87,7 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
             email_address: "  JOHN@EXAMPLE.COM  "
           }
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :created
@@ -96,6 +108,7 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
             status: "approved"
           }
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :created
@@ -113,11 +126,12 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
             phone_number: "0712345678",
             email_address: "peter@example.com",
             status: "approved",
-            approved_by_id: 2,
-            approved_at: Time.current,
+            reviewed_by_id: 2,
+            reviewed_at: Time.current,
             activated_at: Time.current
           }
         },
+        headers: @csrf_headers,
         as: :json
 
     assert_response :created
@@ -127,8 +141,8 @@ class Api::MembershipApplicationsControllerTest < ActionDispatch::IntegrationTes
     )
 
     assert_equal "pending", application.status
-    assert_nil application.approved_by_id
-    assert_nil application.approved_at
+    assert_nil application.reviewed_by_id
+    assert_nil application.reviewed_at
     assert_nil application.activated_at
   end
 end

@@ -4,11 +4,11 @@ require "test_helper"
 class MembershipApplicationTest < ActiveSupport::TestCase
   setup do
     user = User.create!(
-      email_address: "approver-#{SecureRandom.hex(4)}@example.com",
+      email_address: "reviewer-#{SecureRandom.hex(4)}@example.com",
       password: "password123"
     )
 
-    @approver = Member.create!(
+    @reviewer = Member.create!(
       membership_number: "TEST-#{SecureRandom.hex(4)}",
       full_name: "Test Chairman",
       phone_number: "0712345678",
@@ -165,6 +165,52 @@ class MembershipApplicationTest < ActiveSupport::TestCase
     assert_equal 1, User.where(email_address: application.email_address).count
   end
 
+
+  test "approves a pending application and records the reviewer" do
+    application = create_application(status: "pending")
+
+    application.approve!(reviewer: @reviewer)
+
+    assert_equal "approved", application.status
+    assert_equal @reviewer, application.reviewer
+    assert_not_nil application.reviewed_at
+  end
+
+  test "rejects a pending application and records the reviewer" do
+    application = create_application(status: "pending")
+
+    application.reject!(reviewer: @reviewer)
+
+    assert_equal "rejected", application.status
+    assert_equal @reviewer, application.reviewer
+    assert_not_nil application.reviewed_at
+  end
+
+  test "does not approve an already reviewed application" do
+    application = create_application(status: "approved")
+
+    assert_raises(ActiveRecord::RecordInvalid) do
+      application.approve!(reviewer: @reviewer)
+    end
+  end
+
+  test "does not reject an already reviewed application" do
+    application = create_application(status: "rejected")
+
+    assert_raises(ActiveRecord::RecordInvalid) do
+      application.reject!(reviewer: @reviewer)
+    end
+  end
+
+  test "does not review an application without a reviewer" do
+    application = create_application(status: "pending")
+
+    assert_raises(ActiveRecord::RecordInvalid) do
+      application.approve!(reviewer: nil)
+    end
+  end
+
+
   private
 
   def create_application(status:)
@@ -173,7 +219,7 @@ class MembershipApplicationTest < ActiveSupport::TestCase
       phone_number: "0712345690",
       email_address: "applicant-#{SecureRandom.hex(4)}@example.com",
       status: status,
-      approver: status == "approved" ? @approver : nil
+      reviewer: status == "pending" ? nil : @reviewer
     )
   end
 end

@@ -16,6 +16,7 @@ class FineAssessmentService
 
     contributions.find_each do |contribution|
       contribution.with_lock do
+        next unless eligible_for_fine?(contribution)
         next unless unpaid_by_cutoff?(contribution)
 
         fine = Fine.find_or_create_by!(
@@ -35,6 +36,10 @@ class FineAssessmentService
 
   def payment_cutoff_date
     @assessment_date - 1.day
+  end
+
+  def eligible_for_fine?(contribution)
+    contribution.member.date_joined <= payment_cutoff_date
   end
 
   def unpaid_by_cutoff?(contribution)

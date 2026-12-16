@@ -12,7 +12,7 @@ class FineAssessmentServiceTest < ActiveSupport::TestCase
       user: user,
       full_name: "Test Member",
       phone_number: "0712345678",
-      date_joined: Date.current,
+      date_joined: Date.new(2026, 11, 1),
       status: "active"
     )
   end
@@ -143,6 +143,44 @@ class FineAssessmentServiceTest < ActiveSupport::TestCase
 
       assert_equal 1, Fine.where(monthly_contribution: contribution).count
     end
+
+
+  test "assesses a fine when a member joins on the 5th" do
+    @member.update!(date_joined: Date.new(2026, 12, 5))
+    contribution = create_contribution(Date.new(2026, 12, 1))
+
+    service = FineAssessmentService.new(
+      assessment_date: Date.new(2026, 12, 6)
+    )
+
+    assert_equal 1, service.call
+    assert_equal 100, Fine.find_by!(monthly_contribution: contribution).amount
+  end
+
+  test "does not assess a fine when a member joins on the 6th" do
+    @member.update!(date_joined: Date.new(2026, 12, 6))
+    create_contribution(Date.new(2026, 12, 1))
+
+    service = FineAssessmentService.new(
+      assessment_date: Date.new(2026, 12, 6)
+    )
+
+    assert_equal 0, service.call
+    assert_equal 0, Fine.count
+  end
+
+  test "does not assess a fine when a member joins after the 6th" do
+    @member.update!(date_joined: Date.new(2026, 12, 10))
+    create_contribution(Date.new(2026, 12, 1))
+
+    service = FineAssessmentService.new(
+      assessment_date: Date.new(2026, 12, 6)
+    )
+
+    assert_equal 0, service.call
+    assert_equal 0, Fine.count
+  end
+
 
   private
 

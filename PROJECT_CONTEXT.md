@@ -332,6 +332,23 @@ The following reflects models/migrations described or shown during development. 
 - The Member association `has_many :member_credit_transactions, dependent: :restrict_with_error` was proposed but had not yet been confirmed as added.
 - Duplicate debit protection and transaction-service behavior still need design/testing.
 
+### Monthly fine eligibility
+
+- Monthly contribution due date: 5th of each month.
+- Fine assessment date: 6th of each month.
+- Monthly late-payment fine: KSh100.
+- Members whose membership starts on or before the 5th are liable for that month's contribution.
+- Members whose membership starts on or after the 6th begin contributing the following month.
+- A member must have joined by the 5th to qualify for that month's late-payment fine.
+- Partial payment does not prevent a fine.
+- Payments received after the 5th do not prevent that month's fine.
+- Recurring fines continue on subsequent assessment dates while the contribution remains unpaid.
+- Fine creation is idempotent per contribution and assessment date, protected by a database unique index.
+
+Latest verification:
+- Fine assessment tests: 11 runs, 20 assertions, 0 failures.
+- Full test suite: 244 runs, 728 assertions, 0 failures, 0 errors, 0 skips.
+
 ### Database schema format
 
 - `config.active_record.schema_format = :sql`.

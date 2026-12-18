@@ -407,6 +407,48 @@ ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
 
 
 --
+-- Name: rotation_schedules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.rotation_schedules (
+    id bigint NOT NULL,
+    dispatch_amount numeric(10,2) NOT NULL,
+    status character varying DEFAULT 'preparing'::character varying NOT NULL,
+    started_at timestamp(6) without time zone,
+    started_by_id bigint,
+    completed_at timestamp(6) without time zone,
+    completed_by_id bigint,
+    cancelled_at timestamp(6) without time zone,
+    cancelled_by_id bigint,
+    cancellation_reason text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT rotation_schedules_amount_positive CHECK ((dispatch_amount > (0)::numeric)),
+    CONSTRAINT rotation_schedules_valid_lifecycle CHECK (((((status)::text = 'preparing'::text) AND (started_at IS NULL) AND (started_by_id IS NULL) AND (completed_at IS NULL) AND (completed_by_id IS NULL) AND (cancelled_at IS NULL) AND (cancelled_by_id IS NULL) AND (cancellation_reason IS NULL)) OR (((status)::text = 'active'::text) AND (started_at IS NOT NULL) AND (started_by_id IS NOT NULL) AND (completed_at IS NULL) AND (completed_by_id IS NULL) AND (cancelled_at IS NULL) AND (cancelled_by_id IS NULL) AND (cancellation_reason IS NULL)) OR (((status)::text = 'completed'::text) AND (started_at IS NOT NULL) AND (started_by_id IS NOT NULL) AND (completed_at IS NOT NULL) AND (completed_by_id IS NOT NULL) AND (cancelled_at IS NULL) AND (cancelled_by_id IS NULL) AND (cancellation_reason IS NULL)) OR (((status)::text = 'cancelled'::text) AND (started_at IS NULL) AND (started_by_id IS NULL) AND (completed_at IS NULL) AND (completed_by_id IS NULL) AND (cancelled_at IS NOT NULL) AND (cancelled_by_id IS NOT NULL) AND (cancellation_reason IS NOT NULL) AND (length(TRIM(BOTH FROM cancellation_reason)) > 0)))),
+    CONSTRAINT rotation_schedules_valid_status CHECK (((status)::text = ANY ((ARRAY['preparing'::character varying, 'active'::character varying, 'completed'::character varying, 'cancelled'::character varying])::text[])))
+);
+
+
+--
+-- Name: rotation_schedules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.rotation_schedules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: rotation_schedules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.rotation_schedules_id_seq OWNED BY public.rotation_schedules.id;
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -553,6 +595,13 @@ ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.pay
 
 
 --
+-- Name: rotation_schedules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotation_schedules ALTER COLUMN id SET DEFAULT nextval('public.rotation_schedules_id_seq'::regclass);
+
+
+--
 -- Name: sessions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -652,6 +701,14 @@ ALTER TABLE ONLY public.payment_distributions
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: rotation_schedules rotation_schedules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotation_schedules
+    ADD CONSTRAINT rotation_schedules_pkey PRIMARY KEY (id);
 
 
 --
@@ -840,6 +897,20 @@ CREATE INDEX index_monthly_contributions_on_member_id ON public.monthly_contribu
 
 
 --
+-- Name: index_one_active_rotation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_one_active_rotation ON public.rotation_schedules USING btree (status) WHERE ((status)::text = 'active'::text);
+
+
+--
+-- Name: index_one_preparing_rotation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_one_preparing_rotation ON public.rotation_schedules USING btree (status) WHERE ((status)::text = 'preparing'::text);
+
+
+--
 -- Name: index_payment_allocations_on_allocatable; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -917,6 +988,27 @@ CREATE INDEX index_payments_on_verified_by_id ON public.payments USING btree (ve
 
 
 --
+-- Name: index_rotation_schedules_on_cancelled_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_rotation_schedules_on_cancelled_by_id ON public.rotation_schedules USING btree (cancelled_by_id);
+
+
+--
+-- Name: index_rotation_schedules_on_completed_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_rotation_schedules_on_completed_by_id ON public.rotation_schedules USING btree (completed_by_id);
+
+
+--
+-- Name: index_rotation_schedules_on_started_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_rotation_schedules_on_started_by_id ON public.rotation_schedules USING btree (started_by_id);
+
+
+--
 -- Name: index_sessions_on_token_digest; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -954,6 +1046,14 @@ ALTER TABLE ONLY public.member_credit_transactions
 
 
 --
+-- Name: rotation_schedules fk_rails_1feba3fb7a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotation_schedules
+    ADD CONSTRAINT fk_rails_1feba3fb7a FOREIGN KEY (cancelled_by_id) REFERENCES public.members(id);
+
+
+--
 -- Name: membership_applications fk_rails_23ea543742; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -967,6 +1067,14 @@ ALTER TABLE ONLY public.membership_applications
 
 ALTER TABLE ONLY public.member_credit_transactions
     ADD CONSTRAINT fk_rails_24dfd88ff3 FOREIGN KEY (payment_id) REFERENCES public.payments(id);
+
+
+--
+-- Name: rotation_schedules fk_rails_272816541e; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotation_schedules
+    ADD CONSTRAINT fk_rails_272816541e FOREIGN KEY (completed_by_id) REFERENCES public.members(id);
 
 
 --
@@ -1023,6 +1131,14 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT fk_rails_62ad657a97 FOREIGN KEY (member_id) REFERENCES public.members(id);
+
+
+--
+-- Name: rotation_schedules fk_rails_64e636c649; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotation_schedules
+    ADD CONSTRAINT fk_rails_64e636c649 FOREIGN KEY (started_by_id) REFERENCES public.members(id);
 
 
 --
@@ -1096,6 +1212,7 @@ ALTER TABLE ONLY public.payment_allocations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261218081046'),
 ('20261216061522'),
 ('20261210083905'),
 ('20261207133054'),

@@ -1677,3 +1677,389 @@ Full application regression tests:
 - The policy for a member exiting after receiving a dispatch but before completion of the first rotation round remains unresolved.
 - Historical recipients, actual payment dates and closing reserves must be reconciled before importing the first two dispatches.
 - The third dispatch is scheduled for 6 January 2027.
+# Project Update — 18 December 2026
+
+## PR #11 Merged — Core Kavuus API and Financial Workflows
+
+**Repository:** `Pmusyimi42/kavuus-api`  
+**Pull Request:** [#11 — Implement core Kavuus API features and financial workflows](https://github.com/Pmusyimi42/kavuus-api/pull/11)  
+**Status:** Merged into `main`  
+**Merge commit:** `7b3fe3b8361fb9734f6df84398bd9e45f50c4e1d`
+
+### Git status after merge
+
+- Current branch: `main`
+- Local `main` was fast-forwarded to the merged commit.
+- Local branch is synchronized with `origin/main`.
+- Verified status: `## main...origin/main`
+- Working tree was clean.
+
+### CI verification
+
+All three GitHub Actions checks passed:
+
+- `scan_ruby`
+- `lint`
+- `test`
+
+CI run: `49864673850` (run #12).
+
+### Functionality included in the merged implementation
+
+The merged PR establishes the following backend functionality:
+
+- API session authentication and CSRF protection.
+- Membership application submission, review and activation.
+- Leadership appointment management.
+- Monthly contributions and fines.
+- Payment receipt and verification workflows.
+- Payment allocation to outstanding obligations.
+- Member credit ledger and credit debits.
+- Four-month financial cycle model.
+- Cycle generation service with PostgreSQL advisory locking and concurrency safeguards.
+- Automated tests covering models, services, controllers and financial workflows.
+
+### Development environment update
+
+- Ruby: **3.3.14** — updated from 3.3.8 to resolve CI compatibility issues.
+- Rails: 8.1.4.
+- PostgreSQL: 18.6.
+- Node.js: 24.22.1.
+
+### Development baseline
+
+The merged `main` branch is now the baseline for subsequent Kavuus API development.
+
+Historical checkpoints describing the feature branch as unmerged or the earlier Git status as current are superseded by this update. They remain in the document as historical records.
+
+Before starting the next implementation, inspect the current code and outstanding requirements so that the next feature builds on the merged implementation rather than duplicating existing functionality.
+
+# Kavuus Group – Dispatch Rotation and Financial Records
+
+## 1. Objective
+
+Implement a dispatch rotation and group-fund management system that supports Kavuus Group's four-month contribution cycles and KSh80,000 member dispatches.
+
+The dispatch is a repayable advance, not a gift. The system must maintain accurate member obligations, group funds, dispatch records and reserve balances without duplicating financial liabilities or bypassing the existing payment allocation workflow.
+
+## 2. Rotation rules
+
+### 2.1 Rotation rounds
+
+- A rotation round includes every active member who is eligible when the round is prepared.
+- Outstanding contribution arrears do not automatically disqualify an active member.
+- The participant list is frozen when the round officially starts.
+- New members joining after the round starts participate in the next round.
+- Every participant receives one KSh80,000 dispatch before the round is considered complete.
+- A new round can begin after the previous round is complete.
+
+### 2.2 Rotation order
+
+- Members agree on the order before the round starts.
+- Each participant receives a recorded position.
+- The active Chairperson or active Vice Chairperson can independently authorize the round's start.
+- Starting the round freezes its participants and order.
+- Ordinary changes are prohibited after the round starts.
+- Any exceptional authorized change must preserve the original order, record the reason and identify the authorizing person.
+
+### 2.3 Rotation completion
+
+A participant's turn is complete only when they have received the full KSh80,000.
+
+A rotation round is complete only when every participant has received the full KSh80,000.
+
+A delayed or partially paid dispatch does not automatically prevent the group from paying the next participant if sufficient funds are available.
+
+## 3. Dispatch management
+
+The Treasurer records a dispatch after confirming that money has actually been transferred or paid.
+
+Each dispatch must record:
+
+- Recipient.
+- Rotation round and participant position.
+- Associated cycle.
+- Agreed dispatch amount.
+- Date of each actual payment.
+- Payment method.
+- Transaction reference.
+- Treasurer who recorded it.
+- Total paid and outstanding amount.
+- Completion status.
+
+### Instalments
+
+A dispatch may be paid in multiple instalments.
+
+For example:
+
+| Instalment | Amount |
+|---|---:|
+| First payment | KSh50,000 |
+| Second payment | KSh30,000 |
+| Total dispatch | KSh80,000 |
+
+Each instalment is independently recorded and linked to the same dispatch.
+
+A dispatch cannot be marked complete before the full KSh80,000 is paid.
+
+The next participant may receive a dispatch while an earlier dispatch is incomplete, provided sufficient group funds are available.
+
+## 4. Member financial obligations
+
+The existing MonthlyContribution records remain the actual monthly obligations.
+
+The dispatch recipient also receives a separate rotation commitment tracking record.
+
+This tracking record must not create a second debt or duplicate monthly contributions.
+
+It tracks the recipient's remaining commitment for the rotation round and reconciles against the actual monthly contributions settled.
+
+When a member exits after receiving a dispatch:
+
+- Their outstanding agreed obligations remain payable.
+- They may continue paying the normal KSh2,000 monthly contribution.
+- They may voluntarily settle the entire remaining balance.
+- Exit does not automatically accelerate repayment.
+- Their historical records and outstanding balance remain accessible.
+- They retain the ability to submit payments towards outstanding obligations.
+
+## 5. Group-fund accounting
+
+The group-fund ledger must distinguish money received, money available for expenditure, member-credit liabilities, dispatch expenditure and reserves.
+
+### 5.1 Eligible group income
+
+- Monthly contributions successfully settled and allocated.
+- Fines actually collected and allocated.
+
+Unverified payments and merely assessed fines do not count as collected income.
+
+### 5.2 Member credit
+
+Member credit remains separate from ordinary group income until it is applied to an obligation.
+
+When a member uses credit to settle a contribution or fine:
+
+- The member-credit liability is reduced.
+- The corresponding amount is recognized as group income.
+- No second cash receipt is recorded.
+
+This distinction prevents double-counting.
+
+### 5.3 Dispatch availability
+
+- A dispatch must not exceed the group's available funds.
+- Only verified and properly recognized funds can be considered.
+- Member-credit balances cannot automatically be treated as available dispatch funds.
+- The system must not permit a negative available dispatch balance.
+- Every actual dispatch payment must have a corresponding financial record.
+
+## 6. Group reserve
+
+The reserve is based on collections exceeding the KSh80,000 dispatch amount in a cycle.
+
+However, reserve recognition is conditional on the completion of the entire rotation round.
+
+Rules:
+
+1. Surplus collections remain available for outstanding dispatch obligations while the rotation round is incomplete.
+2. No reserve is recognized while any participant has not received their full KSh80,000.
+3. Once every participant in the round has received the full dispatch, eligible accumulated surplus can be transferred into the reserve.
+4. The reserve carries forward between cycles and rotation rounds.
+5. The reserve does not automatically finance a new dispatch.
+6. The reserve may finance a dispatch shortfall only through an explicitly authorized withdrawal.
+
+### Reserve withdrawals
+
+- The active Chairperson or active Vice Chairperson may independently authorize a withdrawal.
+- The Treasurer records the withdrawal.
+- The record includes amount, date, purpose, authorization and supporting reference.
+- Every addition and withdrawal must be auditable.
+
+## 7. Proposed domain model
+
+The following models are proposed. They are not existing models.
+
+### RotationSchedule
+
+Represents one rotation round.
+
+Suggested attributes:
+
+- status: preparing, active, completed.
+- started_at.
+- completed_at.
+- started_by.
+- completed_by, where applicable.
+
+### RotationEntry
+
+Represents one member's place in a rotation round.
+
+Suggested attributes:
+
+- rotation_schedule_id.
+- member_id.
+- position.
+- eligibility status at round creation.
+- recorded_at.
+
+Each member should appear only once in a round, and each position should be unique within that round.
+
+### Dispatch
+
+Represents the KSh80,000 advance owed to a particular rotation participant.
+
+Suggested attributes:
+
+- rotation_entry_id.
+- cycle_id.
+- member_id.
+- amount_due.
+- status.
+- completed_at.
+
+### DispatchPayment
+
+Represents an individual actual transfer towards a dispatch.
+
+Suggested attributes:
+
+- dispatch_id.
+- amount.
+- paid_on.
+- payment_method.
+- transaction_reference.
+- recorded_by.
+
+This allows multiple instalments without overwriting previous payments.
+
+### RotationCommitment
+
+Tracks the recipient's outstanding commitment for their rotation round.
+
+Suggested attributes:
+
+- rotation_entry_id.
+- original_amount.
+- settled_amount.
+- outstanding_amount.
+- status.
+
+It is a tracking record, not a second financial obligation.
+
+Its reconciliation must use existing MonthlyContribution settlement information, including settlements made using member credit.
+
+### GroupFundTransaction
+
+Represents movements affecting group-fund accounting.
+
+Suggested attributes:
+
+- transaction_type.
+- amount.
+- transaction_date.
+- cycle_id.
+- rotation_schedule_id, where applicable.
+- source_reference.
+- recorded_by.
+- description.
+
+Transaction types should distinguish income recognition, dispatch expenditure, reserve transfers and reserve withdrawals.
+
+Reserve transfers should be recorded as internal fund movements, not new income.
+
+## 8. Service boundaries
+
+Proposed services:
+
+- RotationScheduleService: prepares, validates and starts rotation rounds.
+- DispatchRecordingService: records actual dispatch payments and instalments.
+- RotationCommitmentService: reconciles commitments with existing contribution settlements.
+- GroupFundPostingService: records eligible group income and financial movements.
+- ReserveManagementService: recognizes eligible surplus and manages authorized reserve withdrawals.
+
+Existing PaymentAllocationService remains responsible for allocating verified payments to fines, contributions and member credit.
+
+The new workflow must integrate with that service rather than bypass it.
+
+## 9. Authorization
+
+| Action | Authorized person |
+|---|---|
+| Start a rotation round | Active Chairperson or Vice Chairperson |
+| Record actual dispatch payments | Treasurer |
+| Authorize reserve withdrawal | Active Chairperson or Vice Chairperson |
+| Record reserve withdrawal | Treasurer |
+| View financial records | Subject to the existing member and leadership access rules |
+
+All privileged actions must record the responsible person and timestamp.
+
+## 10. API workflow
+
+The proposed API should support:
+
+1. Preparing a rotation round.
+2. Adding eligible active members.
+3. Recording and reviewing rotation order.
+4. Authorizing and starting the round.
+5. Viewing rotation participants and positions.
+6. Recording dispatch payments.
+7. Recording multiple dispatch instalments.
+8. Viewing dispatch balances and completion status.
+9. Viewing rotation commitment balances.
+10. Viewing group-fund transactions and available balances.
+11. Recognizing eligible reserve balances after round completion.
+12. Authorizing and recording reserve withdrawals.
+13. Viewing historical financial activity.
+
+Exact routes and request/response contracts will be finalized after the model design is approved.
+
+## 11. Integrity and testing
+
+The implementation must include:
+
+- Database constraints for unique participant positions and membership entries.
+- Transactional protection against duplicate dispatch payments.
+- Row locking for concurrent financial operations.
+- Idempotent financial posting.
+- Prevention of dispatch payments exceeding available funds.
+- Prevention of reserve recognition before round completion.
+- Prevention of unauthorized reserve withdrawals.
+- Prevention of double-counting credit-funded settlements.
+- Audit trails for privileged actions.
+- Tests for partial dispatches, completed dispatches, member exits, concurrent payments, reserve recognition and withdrawals.
+- API documentation.
+
+## 12. Historical records
+
+Historical dispatches will be entered in a separate phase after the API is implemented.
+
+The API must support controlled historical records without weakening ordinary transaction validation.
+
+The two previously completed dispatches will not be invented or reconciled using assumed dates, recipients or balances.
+
+## 13. Implementation phases
+
+**Phase 1 – API implementation**
+
+- Finalize and approve the domain model.
+- Create migrations, models and constraints.
+- Implement services and financial posting.
+- Implement API endpoints and authorization.
+- Add comprehensive tests.
+- Update API documentation.
+
+**Phase 2 – Historical data**
+
+- Record the two previous dispatches.
+- Enter verified recipients, dates and amounts.
+- Reconcile existing contributions and outstanding commitments.
+- Establish verified opening group-fund and reserve balances.
+
+## 14. Approval requirement
+
+This proposal must be reviewed and approved before implementation begins.
+
+Any unresolved accounting treatment, historical reconciliation or governance rule must be discussed with the maintainer rather than assumed by the implementation.
